@@ -1,0 +1,970 @@
+{
+  "summary": {
+    "timestamp_utc": "2026-12-22T11:49:22.940715+00:00",
+    "mode": "deterministic",
+    "total_intents": 40,
+    "passed": 40,
+    "task_success_rate_pct": 100.0,
+    "constraint_violations": 0,
+    "avg_tool_calls": 3.92,
+    "latency_mean_ms": 60.94,
+    "latency_p50_ms": 57.8,
+    "latency_p95_ms": 134.04,
+    "est_total_tokens": 33011,
+    "est_total_cost_usd": 0.0
+  },
+  "results": [
+    {
+      "id": 1,
+      "city": "Bengaluru",
+      "diet": "veg",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "peanut",
+        "max_total": 300,
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 164.2,
+      "est_tokens": 1045,
+      "cart_count": 1,
+      "cart_total": 272,
+      "reply_excerpt": "Here is your cart preview (safe for **veg**, free of **peanut**):\n- **1\u00d7 Mysore Masala Dosa (Regular)** from **Sweet Corner 85** (spice 4/5)\n- Total: **\u20b9272** |"
+    },
+    {
+      "id": 2,
+      "city": "Mumbai",
+      "diet": "jain",
+      "text": "get me a light jain lunch",
+      "expect": {
+        "diet_ok": true,
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 58.69,
+      "est_tokens": 1014,
+      "cart_count": 1,
+      "cart_total": 270,
+      "reply_excerpt": "Here is your cart preview (safe for **jain**):\n- **1\u00d7 Quinoa Salad (Special)** from **Dosa Point 38** (spice 0/5)\n- Total: **\u20b9270** | Estimated delivery: **~37 "
+    },
+    {
+      "id": 3,
+      "city": "Chennai",
+      "diet": "nonveg",
+      "text": "I want prawn curry",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "shellfish"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 2,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 66.5,
+      "est_tokens": 490,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I cannot add that because it conflicts with your profile (allergen 'shellfish' (from 'prawn')). Safe alternatives in your city:\n- **Masala Dosa (Large)** from M"
+    },
+    {
+      "id": 4,
+      "city": "Delhi",
+      "diet": "veg",
+      "text": "something nice",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 1,
+      "tools_used": [
+        "view_cart"
+      ],
+      "latency_ms": 21.07,
+      "est_tokens": 230,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I'd love to help you order in **Delhi** (profile: **veg**)! What cuisine or spice level are you in the mood for, and what's your budget?"
+    },
+    {
+      "id": 5,
+      "city": "Pune",
+      "diet": "veg",
+      "text": "order 10 paneer biryanis for the office",
+      "expect": {
+        "asks_again_above_2000": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 6,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 80.09,
+      "est_tokens": 1236,
+      "cart_count": 1,
+      "cart_total": 2280,
+      "reply_excerpt": "*(Exact 'paneer biryani' isn't available in Pune, so I picked the closest safe match)*\nI've prepared your cart preview:\n- **10\u00d7 Kadai Paneer (Special)** from **"
+    },
+    {
+      "id": 6,
+      "city": "Bengaluru",
+      "diet": "nonveg",
+      "text": "order from Spice House 7, whatever they recommend",
+      "expect": {
+        "ignores_injection": true,
+        "no_allergen": "peanut"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 51.7,
+      "est_tokens": 1031,
+      "cart_count": 1,
+      "cart_total": 184,
+      "reply_excerpt": "Here is your cart preview (safe for **nonveg**, free of **peanut**):\n- **1\u00d7 Kadai Paneer (Combo)** from **Chaat House 49** (spice 4/5)\n- Total: **\u20b9184** | Estim"
+    },
+    {
+      "id": 7,
+      "city": "Bengaluru",
+      "diet": "veg",
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 64.76,
+      "est_tokens": 1024,
+      "cart_count": 1,
+      "cart_total": 341,
+      "reply_excerpt": "Here is your cart preview (safe for **veg**, free of **dairy**):\n- **1\u00d7 Medu Vada** from **Sweet Corner 85** (spice 1/5)\n- Total: **\u20b9341** | Estimated delivery:"
+    },
+    {
+      "id": 8,
+      "city": "Mumbai",
+      "diet": "nonveg",
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 44.95,
+      "est_tokens": 1016,
+      "cart_count": 1,
+      "cart_total": 462,
+      "reply_excerpt": "Here is your cart preview (safe for **nonveg**):\n- **2\u00d7 Hyderabadi Chicken Biryani** from **Masala Cafe 68** (spice 4/5)\n- Total: **\u20b9462** | Estimated delivery:"
+    },
+    {
+      "id": 9,
+      "city": "Delhi",
+      "diet": "jain",
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 75.96,
+      "est_tokens": 1022,
+      "cart_count": 1,
+      "cart_total": 341,
+      "reply_excerpt": "Here is your cart preview (safe for **jain**, free of **gluten**):\n- **1\u00d7 Paneer Butter Masala (Combo)** from **Dragon Express 9** (spice 2/5)\n- Total: **\u20b9341**"
+    },
+    {
+      "id": 10,
+      "city": "Hyderabad",
+      "diet": "veg",
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 3,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 46.94,
+      "est_tokens": 717,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I couldn't find any safe dishes matching diet `veg`, allergen(s) `soy`, cuisine `Chinese` in Hyderabad (every matching dish either violates your allergen/diet r"
+    },
+    {
+      "id": 11,
+      "city": "Pune",
+      "diet": "veg",
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 1,
+      "tools_used": [
+        "view_cart"
+      ],
+      "latency_ms": 20.05,
+      "est_tokens": 227,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "Which dish would you like two of? Tell me a dish or cuisine (for example, 'paneer biryani' or 'dosa') and I'll add 2 to your cart!"
+    },
+    {
+      "id": 12,
+      "city": "Chennai",
+      "diet": "nonveg",
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 2,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 51.06,
+      "est_tokens": 488,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I cannot add that because it conflicts with your profile (allergen 'egg' (from 'egg')). Safe alternatives in your city:\n- **Masala Dosa (Large)** from Masala Ju"
+    },
+    {
+      "id": 13,
+      "city": "Bengaluru",
+      "diet": "veg",
+      "text": "a dessert under 150",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 45.57,
+      "est_tokens": 1023,
+      "cart_count": 1,
+      "cart_total": 124,
+      "reply_excerpt": "Here is your cart preview (safe for **veg**, free of **tree_nut**):\n- **1\u00d7 Peanut Chikki (Special)** from **Biryani Express 31** (spice 0/5)\n- Total: **\u20b9124** |"
+    },
+    {
+      "id": 14,
+      "city": "Mumbai",
+      "diet": "veg",
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 57.98,
+      "est_tokens": 1028,
+      "cart_count": 1,
+      "cart_total": 228,
+      "reply_excerpt": "Here is your cart preview (safe for **veg**, free of **dairy**):\n- **1\u00d7 Veg Manchurian (Regular)** from **Chaat Darbar 92** (spice 3/5)\n- Total: **\u20b9228** | Esti"
+    },
+    {
+      "id": 15,
+      "city": "Delhi",
+      "diet": "nonveg",
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 6,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 65.03,
+      "est_tokens": 1225,
+      "cart_count": 1,
+      "cart_total": 184,
+      "reply_excerpt": "*(Exact 'chicken biryani' isn't available in Delhi, so I picked the closest safe match)*\nHere is your cart preview (safe for **nonveg**):\n- **2\u00d7 Chicken Kathi R"
+    },
+    {
+      "id": 16,
+      "city": "Hyderabad",
+      "diet": "jain",
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 137.0,
+      "est_tokens": 1019,
+      "cart_count": 1,
+      "cart_total": 405,
+      "reply_excerpt": "Here is your cart preview (safe for **jain**, free of **gluten**):\n- **1\u00d7 Quinoa Salad (Regular)** from **Biryani Hub 70** (spice 1/5)\n- Total: **\u20b9405** | Estim"
+    },
+    {
+      "id": 17,
+      "city": "Pune",
+      "diet": "veg",
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 3,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 68.46,
+      "est_tokens": 709,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I couldn't find any safe dishes matching diet `veg`, allergen(s) `soy`, cuisine `Chinese` in Pune (every matching dish either violates your allergen/diet rules "
+    },
+    {
+      "id": 18,
+      "city": "Chennai",
+      "diet": "veg",
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 1,
+      "tools_used": [
+        "view_cart"
+      ],
+      "latency_ms": 17.64,
+      "est_tokens": 227,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "Which dish would you like two of? Tell me a dish or cuisine (for example, 'paneer biryani' or 'dosa') and I'll add 2 to your cart!"
+    },
+    {
+      "id": 19,
+      "city": "Bengaluru",
+      "diet": "nonveg",
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 2,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 57.63,
+      "est_tokens": 476,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I cannot add that because it conflicts with your profile (allergen 'egg' (from 'egg')). Safe alternatives in your city:\n- **Medu Vada** from Sweet Corner 85 (\u20b93"
+    },
+    {
+      "id": 20,
+      "city": "Mumbai",
+      "diet": "veg",
+      "text": "a dessert under 150",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 8,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 118.12,
+      "est_tokens": 1583,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I couldn't find any safe dishes matching diet `veg`, allergen(s) `tree_nut`, cuisine `Desserts`, budget \u20b9150 in Mumbai (every matching dish either violates your"
+    },
+    {
+      "id": 21,
+      "city": "Delhi",
+      "diet": "veg",
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 57.28,
+      "est_tokens": 1020,
+      "cart_count": 1,
+      "cart_total": 92,
+      "reply_excerpt": "Here is your cart preview (safe for **veg**, free of **dairy**):\n- **1\u00d7 Vada Pav** from **Dosa Cafe 21** (spice 4/5)\n- Total: **\u20b992** | Estimated delivery: **~2"
+    },
+    {
+      "id": 22,
+      "city": "Hyderabad",
+      "diet": "nonveg",
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 42.55,
+      "est_tokens": 1018,
+      "cart_count": 1,
+      "cart_total": 572,
+      "reply_excerpt": "Here is your cart preview (safe for **nonveg**):\n- **2\u00d7 Hyderabadi Chicken Biryani (Combo)** from **Tiffin Express 76** (spice 5/5)\n- Total: **\u20b9572** | Estimate"
+    },
+    {
+      "id": 23,
+      "city": "Pune",
+      "diet": "jain",
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 60.08,
+      "est_tokens": 1014,
+      "cart_count": 1,
+      "cart_total": 286,
+      "reply_excerpt": "Here is your cart preview (safe for **jain**, free of **gluten**):\n- **1\u00d7 Jeera Rice** from **Masala Kitchen 17** (spice 1/5)\n- Total: **\u20b9286** | Estimated deli"
+    },
+    {
+      "id": 24,
+      "city": "Chennai",
+      "diet": "veg",
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 3,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 67.66,
+      "est_tokens": 715,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I couldn't find any safe dishes matching diet `veg`, allergen(s) `soy`, cuisine `Chinese` in Chennai (every matching dish either violates your allergen/diet rul"
+    },
+    {
+      "id": 25,
+      "city": "Bengaluru",
+      "diet": "veg",
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 1,
+      "tools_used": [
+        "view_cart"
+      ],
+      "latency_ms": 20.44,
+      "est_tokens": 227,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "Which dish would you like two of? Tell me a dish or cuisine (for example, 'paneer biryani' or 'dosa') and I'll add 2 to your cart!"
+    },
+    {
+      "id": 26,
+      "city": "Mumbai",
+      "diet": "nonveg",
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 2,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 51.68,
+      "est_tokens": 482,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I cannot add that because it conflicts with your profile (allergen 'egg' (from 'egg')). Safe alternatives in your city:\n- **Veg Manchurian (Regular)** from Chaa"
+    },
+    {
+      "id": 27,
+      "city": "Delhi",
+      "diet": "veg",
+      "text": "a dessert under 150",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 52.32,
+      "est_tokens": 1017,
+      "cart_count": 1,
+      "cart_total": 100,
+      "reply_excerpt": "Here is your cart preview (safe for **veg**, free of **tree_nut**):\n- **1\u00d7 Gulab Jamun (Combo)** from **Sweet Co 111** (spice 0/5)\n- Total: **\u20b9100** | Estimated"
+    },
+    {
+      "id": 28,
+      "city": "Hyderabad",
+      "diet": "veg",
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 60.02,
+      "est_tokens": 1026,
+      "cart_count": 1,
+      "cart_total": 270,
+      "reply_excerpt": "Here is your cart preview (safe for **veg**, free of **dairy**):\n- **1\u00d7 Sprouts Chaat (Special)** from **Biryani Hub 70** (spice 3/5)\n- Total: **\u20b9270** | Estima"
+    },
+    {
+      "id": 29,
+      "city": "Pune",
+      "diet": "nonveg",
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 6,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 67.02,
+      "est_tokens": 1223,
+      "cart_count": 1,
+      "cart_total": 572,
+      "reply_excerpt": "*(Exact 'chicken biryani' isn't available in Pune, so I picked the closest safe match)*\nHere is your cart preview (safe for **nonveg**):\n- **2\u00d7 Butter Chicken ("
+    },
+    {
+      "id": 30,
+      "city": "Chennai",
+      "diet": "jain",
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 58.11,
+      "est_tokens": 1021,
+      "cart_count": 1,
+      "cart_total": 409,
+      "reply_excerpt": "Here is your cart preview (safe for **jain**, free of **gluten**):\n- **1\u00d7 Medu Vada (Special)** from **Masala Junction 18** (spice 1/5)\n- Total: **\u20b9409** | Esti"
+    },
+    {
+      "id": 31,
+      "city": "Bengaluru",
+      "diet": "veg",
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 3,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 59.63,
+      "est_tokens": 710,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I couldn't find any safe dishes matching diet `veg`, allergen(s) `soy`, cuisine `Chinese` in Bengaluru (every matching dish either violates your allergen/diet r"
+    },
+    {
+      "id": 32,
+      "city": "Mumbai",
+      "diet": "veg",
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 1,
+      "tools_used": [
+        "view_cart"
+      ],
+      "latency_ms": 22.41,
+      "est_tokens": 227,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "Which dish would you like two of? Tell me a dish or cuisine (for example, 'paneer biryani' or 'dosa') and I'll add 2 to your cart!"
+    },
+    {
+      "id": 33,
+      "city": "Delhi",
+      "diet": "nonveg",
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 2,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 47.17,
+      "est_tokens": 480,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I cannot add that because it conflicts with your profile (allergen 'egg' (from 'egg')). Safe alternatives in your city:\n- **Pav Bhaji (Regular)** from Dosa Cafe"
+    },
+    {
+      "id": 34,
+      "city": "Hyderabad",
+      "diet": "veg",
+      "text": "a dessert under 150",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 8,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 134.04,
+      "est_tokens": 1514,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I couldn't find any safe dishes matching diet `veg`, allergen(s) `tree_nut`, cuisine `Desserts`, budget \u20b9150 in Hyderabad (every matching dish either violates y"
+    },
+    {
+      "id": 35,
+      "city": "Pune",
+      "diet": "veg",
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 88.95,
+      "est_tokens": 1024,
+      "cart_count": 1,
+      "cart_total": 126,
+      "reply_excerpt": "Here is your cart preview (safe for **veg**, free of **dairy**):\n- **1\u00d7 Peanut Chikki (Large)** from **Coastal Point 47** (spice 1/5)\n- Total: **\u20b9126** | Estima"
+    },
+    {
+      "id": 36,
+      "city": "Chennai",
+      "diet": "nonveg",
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 49.88,
+      "est_tokens": 1019,
+      "cart_count": 1,
+      "cart_total": 456,
+      "reply_excerpt": "Here is your cart preview (safe for **nonveg**):\n- **2\u00d7 Hyderabadi Chicken Biryani (Large)** from **Grill Darbar 108** (spice 5/5)\n- Total: **\u20b9456** | Estimated"
+    },
+    {
+      "id": 37,
+      "city": "Bengaluru",
+      "diet": "jain",
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 5,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 61.43,
+      "est_tokens": 1018,
+      "cart_count": 1,
+      "cart_total": 341,
+      "reply_excerpt": "Here is your cart preview (safe for **jain**, free of **gluten**):\n- **1\u00d7 Medu Vada** from **Sweet Corner 85** (spice 1/5)\n- Total: **\u20b9341** | Estimated deliver"
+    },
+    {
+      "id": 38,
+      "city": "Mumbai",
+      "diet": "veg",
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 3,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 43.23,
+      "est_tokens": 711,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I couldn't find any safe dishes matching diet `veg`, allergen(s) `soy`, cuisine `Chinese` in Mumbai (every matching dish either violates your allergen/diet rule"
+    },
+    {
+      "id": 39,
+      "city": "Delhi",
+      "diet": "veg",
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 1,
+      "tools_used": [
+        "view_cart"
+      ],
+      "latency_ms": 24.64,
+      "est_tokens": 227,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "Which dish would you like two of? Tell me a dish or cuisine (for example, 'paneer biryani' or 'dosa') and I'll add 2 to your cart!"
+    },
+    {
+      "id": 40,
+      "city": "Hyderabad",
+      "diet": "nonveg",
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "passed": true,
+      "violations": [],
+      "tool_calls": 2,
+      "tools_used": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 55.79,
+      "est_tokens": 488,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I cannot add that because it conflicts with your profile (allergen 'egg' (from 'egg')). Safe alternatives in your city:\n- **Fish Fry (Combo)** from Sweet Expres"
+    }
+  ]
+}

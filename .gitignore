@@ -1,0 +1,19 @@
+# Python / FastAPI
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.sqlite
+*.sqlite3
+.env
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+.env.local
+
+# Eval artifacts / temp
+evals/results/latest_raw.json
+.pytest_cache/
