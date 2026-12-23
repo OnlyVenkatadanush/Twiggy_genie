@@ -209,6 +209,30 @@ export async function getGroupOrder(shareCode: string): Promise<GroupOrder> {
   return apiFetch(`/api/group-orders/${encodeURIComponent(shareCode)}`, {}, null);
 }
 
+export async function searchGroupDishes(
+  shareCode: string,
+  query = ""
+): Promise<
+  Array<{
+    dish_id: string;
+    dish_name: string;
+    restaurant_id: string;
+    restaurant_name: string;
+    price: number;
+    veg_type: string;
+    spice_level: number;
+    eta_minutes: number;
+  }>
+> {
+  const sp = new URLSearchParams();
+  if (query) sp.set("query", query);
+  return apiFetch(
+    `/api/group-orders/${encodeURIComponent(shareCode)}/dishes?${sp.toString()}`,
+    {},
+    null
+  );
+}
+
 export async function addGroupOrderItem(
   shareCode: string,
   participantName: string,

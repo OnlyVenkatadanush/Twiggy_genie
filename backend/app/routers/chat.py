@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import anyio
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
@@ -32,7 +33,9 @@ async def chat_stream(
     db: Session = Depends(get_db),
 ):
     """Stream tool calls, reply tokens, cart updates, and order preview via SSE."""
-    response = handle_chat_turn(db, user, body.message, session_id=body.session_id)
+    response = await anyio.to_thread.run_sync(
+        lambda: handle_chat_turn(db, user, body.message, session_id=body.session_id)
+    )
 
     async def event_gen():
         yield {

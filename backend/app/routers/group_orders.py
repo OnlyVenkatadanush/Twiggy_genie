@@ -40,6 +40,19 @@ def view_group(share_code: str, db: Session = Depends(get_db)) -> GroupOrderOut:
         _raise(exc)
 
 
+@router.get("/{share_code}/dishes")
+def group_dish_search(
+    share_code: str,
+    query: str = "",
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """Public share-link endpoint returning safe, open dishes in the group's city."""
+    try:
+        return group_orders.search_dishes_for_group(db, share_code, query=query)
+    except CommerceError as exc:
+        _raise(exc)
+
+
 @router.post("/{share_code}/items", response_model=GroupOrderOut)
 def add_group_item(
     share_code: str,
@@ -81,14 +94,18 @@ def place_group(
     db: Session = Depends(get_db),
 ) -> OrderOut:
     try:
-        order = commerce.place_order(db, user, body.confirmation_id, confirm_high_value=body.confirm_high_value)
         from sqlalchemy import select
 
         grp = db.scalar(select(GroupOrder).where(GroupOrder.share_code == share_code.strip().upper()))
-        if grp:
-            grp.status = "ORDERED"
-            grp.placed_order_id = order.order_id
-            db.commit()
+        if grp is None:
+            raise CommerceError("GROUP_ORDER_NOT_FOUND", f"Group order {share_code} not found.", status_code=404)
+        if grp.host_user_id != user.id:
+            raise CommerceError("FORBIDDEN", "Only the group host can place this group order.", status_code=403)
+
+        order = commerce.place_order(db, user, body.confirmation_id, confirm_high_value=body.confirm_high_value)
+        grp.status = "ORDERED"
+        grp.placed_order_id = order.order_id
+        db.commit()
         return order
     except CommerceError as exc:
         _raise(exc)

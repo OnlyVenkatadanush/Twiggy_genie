@@ -2,9 +2,20 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Plus, RefreshCw, Users } from "lucide-react";
-import { addGroupOrderItem, getGroupOrder } from "@/lib/api";
+import { Plus, RefreshCw, Search, Users } from "lucide-react";
+import { addGroupOrderItem, getGroupOrder, searchGroupDishes } from "@/lib/api";
 import type { GroupOrder } from "@/lib/types";
+
+interface DishOption {
+  dish_id: string;
+  dish_name: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  price: number;
+  veg_type: string;
+  spice_level: number;
+  eta_minutes: number;
+}
 
 export default function GroupOrderSharePage() {
   const params = useParams<{ code: string }>();
@@ -12,6 +23,8 @@ export default function GroupOrderSharePage() {
 
   const [group, setGroup] = useState<GroupOrder | null>(null);
   const [name, setName] = useState("");
+  const [dishQuery, setDishQuery] = useState("");
+  const [dishOptions, setDishOptions] = useState<DishOption[]>([]);
   const [dishId, setDishId] = useState("D0001");
   const [qty, setQty] = useState(1);
   const [err, setErr] = useState<string | null>(null);
@@ -20,8 +33,15 @@ export default function GroupOrderSharePage() {
   const load = async () => {
     if (!shareCode) return;
     try {
-      const g = await getGroupOrder(shareCode);
+      const [g, dishes] = await Promise.all([
+        getGroupOrder(shareCode),
+        searchGroupDishes(shareCode, dishQuery),
+      ]);
       setGroup(g);
+      setDishOptions(dishes);
+      if (dishes.length > 0 && !dishes.some((d) => d.dish_id === dishId)) {
+        setDishId(dishes[0].dish_id);
+      }
       setErr(null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Group order not found");
@@ -32,6 +52,17 @@ export default function GroupOrderSharePage() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shareCode]);
+
+  const handleSearchDishes = async () => {
+    if (!shareCode) return;
+    try {
+      const dishes = await searchGroupDishes(shareCode, dishQuery);
+      setDishOptions(dishes);
+      if (dishes.length > 0) setDishId(dishes[0].dish_id);
+    } catch {
+      // ignore
+    }
+  };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,34 +110,69 @@ export default function GroupOrderSharePage() {
           <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">{err}</div>
         )}
 
-        <form onSubmit={handleAdd} className="grid sm:grid-cols-4 gap-2.5 bg-zinc-50 p-4 rounded-2xl border border-zinc-200">
-          <input
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your name (e.g. Riya)"
-            className="sm:col-span-2 px-3 py-2 text-xs rounded-xl border border-zinc-200 bg-white"
-          />
-          <input
-            required
-            value={dishId}
-            onChange={(e) => setDishId(e.target.value)}
-            placeholder="Dish ID (e.g. D0001)"
-            className="px-3 py-2 text-xs rounded-xl border border-zinc-200 bg-white font-mono"
-          />
-          <div className="flex gap-2">
+        <form onSubmit={handleAdd} className="space-y-3 bg-zinc-50 p-4 rounded-2xl border border-zinc-200">
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            <input
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your name (e.g. Riya)"
+              className="px-3 py-2 text-xs rounded-xl border border-zinc-200 bg-white"
+            />
+            <div className="flex gap-1.5">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-2.5" />
+                <input
+                  value={dishQuery}
+                  onChange={(e) => setDishQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSearchDishes();
+                    }
+                  }}
+                  placeholder="Search dishes (e.g. Dosa, Paneer)..."
+                  className="w-full pl-8 pr-2.5 py-2 text-xs rounded-xl border border-zinc-200 bg-white"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleSearchDishes}
+                className="px-3 py-2 rounded-xl bg-zinc-200 hover:bg-zinc-300 text-zinc-800 text-xs font-semibold cursor-pointer"
+              >
+                Find
+              </button>
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-4 gap-2.5">
+            <select
+              value={dishId}
+              onChange={(e) => setDishId(e.target.value)}
+              className="sm:col-span-2 px-3 py-2 text-xs rounded-xl border border-zinc-200 bg-white"
+            >
+              {dishOptions.length === 0 ? (
+                <option value={dishId}>{dishId}</option>
+              ) : (
+                dishOptions.map((d) => (
+                  <option key={d.dish_id} value={d.dish_id}>
+                    {d.dish_name} — {d.restaurant_name} (₹{d.price})
+                  </option>
+                ))
+              )}
+            </select>
             <input
               type="number"
               min={1}
               max={10}
               value={qty}
               onChange={(e) => setQty(Number(e.target.value) || 1)}
-              className="w-16 px-2 py-2 text-xs rounded-xl border border-zinc-200 bg-white"
+              className="px-3 py-2 text-xs rounded-xl border border-zinc-200 bg-white"
             />
             <button
               type="submit"
               disabled={busy}
-              className="flex-1 px-3 py-2 rounded-xl bg-[#fc5c1c] hover:bg-[#e0470b] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-[#fc5c1c] hover:bg-[#e0470b] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add
             </button>
@@ -121,7 +187,7 @@ export default function GroupOrderSharePage() {
             </div>
             {group.items.length === 0 ? (
               <div className="py-8 text-center text-xs text-zinc-400 border border-dashed border-zinc-200 rounded-2xl">
-                No items yet — enter your name and a dish ID (e.g. D0001) to join!
+                No items yet — enter your name and pick a safe dish above to join!
               </div>
             ) : (
               <div className="divide-y divide-zinc-100 border border-zinc-200 rounded-2xl overflow-hidden">

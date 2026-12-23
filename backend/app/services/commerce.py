@@ -8,7 +8,7 @@ import math
 import secrets
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import get_settings
@@ -118,7 +118,7 @@ def search_restaurants(
 
     restaurants = list(db.scalars(stmt).unique().all())
     q_lower = (query or "").strip().lower()
-    q_tokens = [t for t in q_lower.replace(",", " ").split() if len(t) >= 2]
+    q_tokens = [t for t in q_lower.replace(",", " ").split() if len(t) >= 2 or t.isdigit()]
 
     results: list[tuple[float, RestaurantSummaryOut]] = []
     for rest in restaurants:
@@ -519,8 +519,24 @@ def place_order(
             details={"total_amount": conf.total_amount, "threshold": settings.high_value_threshold_inr},
         )
 
+    # Atomically claim the single-use confirmation token to prevent concurrent double-order races
+    claim_res = db.execute(
+        update(OrderConfirmation)
+        .where(
+            OrderConfirmation.id == conf.id,
+            OrderConfirmation.user_id == user.id,
+            OrderConfirmation.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+    if claim_res.rowcount != 1:
+        db.rollback()
+        raise CommerceError(
+            "CONFIRMATION_ALREADY_USED",
+            "This confirmation_id has already been used. Call preview_order for a fresh confirmation_id.",
+        )
+
     order_id = f"ORD-{secrets.token_hex(3).upper()}"
-    conf.used_at = now
     order = Order(
         id=order_id,
         user_id=user.id,

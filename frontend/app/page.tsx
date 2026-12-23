@@ -151,7 +151,8 @@ export default function HomePage() {
     fetchSuggestions(new Date().getHours(), weather)
       .then(setSuggestions)
       .catch(() => {});
-  }, [weather, user?.city, user?.diet, token, user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weather, user?.id, user?.city, user?.diet, token]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });

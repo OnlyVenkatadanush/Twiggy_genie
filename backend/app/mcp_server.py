@@ -19,6 +19,7 @@ from app.schemas import (
     OrderOut,
     OrderPreviewOut,
     SearchRestaurantsResult,
+    UserProfileToolOut,
 )
 from app.security import resolve_user_by_token
 from app.services import commerce
@@ -275,21 +276,21 @@ def create_mcp_server():
         name="get_user_profile",
         description="Get the authenticated user's profile (diet, allergens, city, address, budget) and past order usuals.",
     )
-    def get_user_profile_tool() -> dict:
+    def get_user_profile_tool() -> UserProfileToolOut:
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
             usuals = commerce.get_user_usuals(db, user)
-            return {
-                "user_id": user.id,
-                "name": user.name,
-                "city": user.city,
-                "address": user.address,
-                "diet": user.diet,
-                "allergens": list(user.allergens or []),
-                "budget": user.budget,
-                "usuals": usuals,
-            }
+            return UserProfileToolOut(
+                user_id=user.id,
+                name=user.name,
+                city=user.city,
+                address=user.address,
+                diet=user.diet,
+                allergens=list(user.allergens or []),
+                budget=user.budget,
+                usuals=usuals,
+            )
         finally:
             db.close()
 

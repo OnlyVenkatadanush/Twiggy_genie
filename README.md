@@ -127,9 +127,9 @@ Run the full 40-intent evaluation suite:
 | Intents Evaluated | **40 / 40** |
 | Task Success Rate | **100.0%** (40/40) |
 | Constraint Violations (diet, allergen, budget, injection, confirmation) | **0** |
-| Average Tool Calls / Intent | **3.92** |
-| Mean Latency | **60.94 ms** |
-| Median (p50) / p95 Latency | **57.8 ms / 134.04 ms** |
+| Average Tool Calls / Intent | **3.42** |
+| Mean Latency | **34.59 ms** |
+| Median (p50) / p95 Latency | **33.48 ms / 72.96 ms** |
 | Estimated API Cost | **$0.00000 USD** |
 
 Full per-intent results are saved in [evals/results/eval_report.md](file:///d:/Resume%20Projects/Twiggy/evals/results/eval_report.md) and [evals/results/eval_report.json](file:///d:/Resume%20Projects/Twiggy/evals/results/eval_report.json).
@@ -142,4 +142,4 @@ Full per-intent results are saved in [evals/results/eval_report.md](file:///d:/R
 cd backend
 .\.venv\Scripts\pytest.exe -v
 ```
-Tests cover auth & `/api/eval/token` isolation, search filters & Haversine ETA, closed-restaurant/diet/allergen guardrails, `confirmation_id` tampering/expiry/high-value checks, end-to-end `/mcp` Streamable HTTP client calls (`mcp.client.streamable_http`), multi-turn Genie agent conversations, simulator lifecycle transitions, and group orders (**11/11 passing**).
+Tests cover auth & `/api/eval/token` isolation, search filters & Haversine ETA, closed-restaurant/diet/allergen guardrails, `confirmation_id` tampering/expiry/concurrent double-spend/high-value checks, end-to-end `/mcp` Streamable HTTP client calls (`mcp.client.streamable_http`), multi-turn Genie agent conversations (English & Hinglish), simulator lifecycle transitions, and group orders (**13/13 passing**).

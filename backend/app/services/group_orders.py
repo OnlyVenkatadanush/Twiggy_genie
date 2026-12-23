@@ -127,3 +127,34 @@ def preview_group_order_for_host(db: Session, host: User, share_code: str) -> Or
     for item in group.items:
         add_to_cart(db, host, item.dish_id, item.quantity)
     return preview_order(db, host)
+
+
+def search_dishes_for_group(db: Session, share_code: str, query: str = "", limit: int = 20) -> list[dict]:
+    """Return open, host-safe dishes in the group's city for the public share-link picker."""
+    from app.services.commerce import search_restaurants
+
+    group = db.scalar(select(GroupOrder).where(GroupOrder.share_code == share_code.strip().upper()))
+    if group is None:
+        raise CommerceError("GROUP_ORDER_NOT_FOUND", f"Group order {share_code} not found.", status_code=404)
+    host = db.get(User, group.host_user_id)
+    if host is None:
+        return []
+    res = search_restaurants(db, host, city=group.city, query=query or None, open_only=True, limit=12)
+    dishes: list[dict] = []
+    for r in res.restaurants:
+        for d in r.matching_safe_dishes:
+            dishes.append(
+                {
+                    "dish_id": d.id,
+                    "dish_name": d.name,
+                    "restaurant_id": r.id,
+                    "restaurant_name": r.name,
+                    "price": d.price,
+                    "veg_type": d.veg_type,
+                    "spice_level": d.spice_level,
+                    "eta_minutes": d.eta_minutes,
+                }
+            )
+            if len(dishes) >= limit:
+                return dishes
+    return dishes

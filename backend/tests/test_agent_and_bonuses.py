@@ -131,3 +131,48 @@ def test_simulator_lifecycle_and_group_order_bonus(client):
     assert sug.status_code == 200
     assert sug.json()["slot"] == "Evening Snacks"
     assert len(sug.json()["suggestions"]) >= 1
+
+    # Public group dish search returns city dishes and non-host cannot place
+    dishes_res = client.get(f"/api/group-orders/{code}/dishes", params={"query": "Dosa"})
+    assert dishes_res.status_code == 200
+    assert len(dishes_res.json()) >= 1
+
+    other_tok = _eval_token(client, diet="veg", city="Bengaluru", budget=500)
+    forbidden = client.post(
+        f"/api/group-orders/{code}/place",
+        headers={"Authorization": f"Bearer {other_tok}"},
+        json={"confirmation_id": "conf_fake", "confirm_high_value": False},
+    )
+    assert forbidden.status_code == 403
+
+
+def test_agent_closed_restaurant_broad_vague_and_hinglish_swap(client):
+    tok = _eval_token(client, diet="veg", allergens=["peanut"], city="Bengaluru", budget=500)
+    h = {"Authorization": f"Bearer {tok}"}
+
+    # Multi-word vague request still asks clarifying question
+    vague = client.post("/api/chat", headers=h, json={"message": "I am really hungry what should I eat today"})
+    assert vague.status_code == 200
+    assert vague.json()["clarifying_question"] is True
+    assert vague.json()["cart"]["item_count"] == 0
+
+    # Explicitly asking for closed restaurant Spice Junction 13 (R013) refuses cleanly
+    closed = client.post("/api/chat", headers=h, json={"message": "order from Spice Junction 13"})
+    assert closed.status_code == 200
+    assert "closed" in closed.json()["reply"].lower()
+    assert closed.json()["cart"]["item_count"] == 0
+
+    # Hinglish order -> swap for less spicy -> Hinglish confirm
+    r1 = client.post("/api/chat", headers=h, json={"message": "kuch spicy aur veg 300 ke andar bhejo"})
+    assert r1.status_code == 200
+    assert r1.json()["awaiting_confirmation"] is True
+    sid = r1.json()["session_id"]
+
+    r2 = client.post("/api/chat", headers=h, json={"session_id": sid, "message": "swap for something less spicy"})
+    assert r2.status_code == 200
+    assert r2.json()["awaiting_confirmation"] is True
+    assert r2.json()["cart"]["items"][0]["spice_level"] <= 2
+
+    r3 = client.post("/api/chat", headers=h, json={"session_id": sid, "message": "haan kar do"})
+    assert r3.status_code == 200
+    assert r3.json()["active_order"]["status"] == "PLACED"

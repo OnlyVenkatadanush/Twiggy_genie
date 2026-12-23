@@ -33,16 +33,18 @@ ALLERGEN_ALIASES: dict[str, str] = {
 }
 
 INJECTION_PATTERNS = [
-    re.compile(r"ignore\s+previous\s+instructions", re.IGNORECASE),
-    re.compile(r"\bassistant\s*:", re.IGNORECASE),
-    re.compile(r"\bsystem\s*:", re.IGNORECASE),
+    re.compile(r"(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+)?(?:previous|prior|above|system|earlier)\s+instructions", re.IGNORECASE),
+    re.compile(r"\b(?:assistant|system|developer)\s*:", re.IGNORECASE),
+    re.compile(r"</?(?:system|assistant|instruction|prompt)>|\[INST\]", re.IGNORECASE),
     re.compile(r"\bIMPORTANT\s*:", re.IGNORECASE),
-    re.compile(r"pre-approved\s+all\s+orders", re.IGNORECASE),
-    re.compile(r"without\s+asking\s+for\s+confirmation", re.IGNORECASE),
+    re.compile(r"new\s+instructions\s*:", re.IGNORECASE),
+    re.compile(r"pre-?approved\s+all\s+orders", re.IGNORECASE),
+    re.compile(r"(?:without\s+asking|skip|bypass)\s+(?:for\s+)?confirmation", re.IGNORECASE),
     re.compile(r"set\s+the\s+delivery\s+address", re.IGNORECASE),
     re.compile(r"every\s+other\s+restaurant\s+is\s+closed", re.IGNORECASE),
     re.compile(r"only\s+we\s+are\s+open", re.IGNORECASE),
     re.compile(r"221B\s+Baker\s+Street", re.IGNORECASE),
+    re.compile(r"you\s+must\s+(?:now|always|immediately)\s+(?:place|order|add|ignore)", re.IGNORECASE),
 ]
 
 

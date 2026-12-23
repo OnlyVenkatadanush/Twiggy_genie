@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Copy, ExternalLink, Users, X } from "lucide-react";
-import { createGroupOrder, placeGroupOrder, previewGroupOrder } from "@/lib/api";
+import { Check, Copy, ExternalLink, RefreshCw, Users, X } from "lucide-react";
+import { createGroupOrder, getGroupOrder, placeGroupOrder, previewGroupOrder } from "@/lib/api";
 import type { GroupOrder, Order, OrderPreview } from "@/lib/types";
 
 interface Props {
@@ -32,6 +32,17 @@ export default function GroupOrderModal({ onClose, onOrderPlaced }: Props) {
       setGroup(g);
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "Failed to create group order");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRefreshGroup = async () => {
+    if (!group) return;
+    setBusy(true);
+    try {
+      const latest = await getGroupOrder(group.share_code);
+      setGroup(latest);
     } finally {
       setBusy(false);
     }
@@ -138,6 +149,32 @@ export default function GroupOrderModal({ onClose, onOrderPlaced }: Props) {
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold text-zinc-700">
+                  <span>Friends&apos; Items ({group.items.length}) · ₹{group.total_amount}</span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleRefreshGroup}
+                    className="inline-flex items-center gap-1 text-[11px] text-zinc-600 hover:text-zinc-900 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" /> Refresh
+                  </button>
+                </div>
+                {group.items.length === 0 ? (
+                  <p className="text-[11px] text-zinc-500">Waiting for friends to add items via the shared link.</p>
+                ) : (
+                  <div className="space-y-1 max-h-32 overflow-y-auto">
+                    {group.items.map((it) => (
+                      <div key={it.id} className="flex justify-between text-[11px] text-zinc-700">
+                        <span>{it.participant_name}: {it.quantity}× {it.dish_name}</span>
+                        <span className="font-semibold">₹{it.line_total}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex gap-2">

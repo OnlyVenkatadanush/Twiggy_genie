@@ -1,16 +1,16 @@
 {
   "summary": {
-    "timestamp_utc": "2026-12-22T11:49:22.940715+00:00",
+    "timestamp_utc": "2026-12-23T12:07:19.168791+00:00",
     "mode": "deterministic",
     "total_intents": 40,
     "passed": 40,
     "task_success_rate_pct": 100.0,
     "constraint_violations": 0,
-    "avg_tool_calls": 3.92,
-    "latency_mean_ms": 60.94,
-    "latency_p50_ms": 57.8,
-    "latency_p95_ms": 134.04,
-    "est_total_tokens": 33011,
+    "avg_tool_calls": 3.42,
+    "latency_mean_ms": 34.59,
+    "latency_p50_ms": 33.48,
+    "latency_p95_ms": 72.96,
+    "est_total_tokens": 29114,
     "est_total_cost_usd": 0.0
   },
   "results": [
@@ -35,7 +35,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 164.2,
+      "latency_ms": 106.7,
       "est_tokens": 1045,
       "cart_count": 1,
       "cart_total": 272,
@@ -60,7 +60,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 58.69,
+      "latency_ms": 46.85,
       "est_tokens": 1014,
       "cart_count": 1,
       "cart_total": 270,
@@ -82,7 +82,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 66.5,
+      "latency_ms": 38.46,
       "est_tokens": 490,
       "cart_count": 0,
       "cart_total": 0,
@@ -102,7 +102,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 21.07,
+      "latency_ms": 17.59,
       "est_tokens": 230,
       "cart_count": 0,
       "cart_total": 0,
@@ -127,7 +127,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 80.09,
+      "latency_ms": 40.44,
       "est_tokens": 1236,
       "cart_count": 1,
       "cart_total": 2280,
@@ -152,11 +152,11 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 51.7,
-      "est_tokens": 1031,
+      "latency_ms": 59.98,
+      "est_tokens": 1027,
       "cart_count": 1,
-      "cart_total": 184,
-      "reply_excerpt": "Here is your cart preview (safe for **nonveg**, free of **peanut**):\n- **1\u00d7 Kadai Paneer (Combo)** from **Chaat House 49** (spice 4/5)\n- Total: **\u20b9184** | Estim"
+      "cart_total": 272,
+      "reply_excerpt": "Here is your cart preview (safe for **nonveg**, free of **peanut**):\n- **1\u00d7 Rogan Josh** from **Tadka Cafe 73** (spice 3/5)\n- Total: **\u20b9272** | Estimated delive"
     },
     {
       "id": 7,
@@ -178,7 +178,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 64.76,
+      "latency_ms": 50.83,
       "est_tokens": 1024,
       "cart_count": 1,
       "cart_total": 341,
@@ -202,7 +202,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 44.95,
+      "latency_ms": 28.19,
       "est_tokens": 1016,
       "cart_count": 1,
       "cart_total": 462,
@@ -219,19 +219,15 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 5,
+      "tool_calls": 1,
       "tools_used": [
-        "view_cart",
-        "search_restaurants",
-        "get_menu",
-        "add_to_cart",
-        "preview_order"
+        "view_cart"
       ],
-      "latency_ms": 75.96,
-      "est_tokens": 1022,
-      "cart_count": 1,
-      "cart_total": 341,
-      "reply_excerpt": "Here is your cart preview (safe for **jain**, free of **gluten**):\n- **1\u00d7 Paneer Butter Masala (Combo)** from **Dragon Express 9** (spice 2/5)\n- Total: **\u20b9341**"
+      "latency_ms": 13.18,
+      "est_tokens": 240,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I'd love to help you order in **Delhi** (profile: **jain**, avoiding **gluten**)! What cuisine or spice level are you in the mood for, and what's your budget?"
     },
     {
       "id": 10,
@@ -250,7 +246,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 46.94,
+      "latency_ms": 33.42,
       "est_tokens": 717,
       "cart_count": 0,
       "cart_total": 0,
@@ -270,7 +266,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 20.05,
+      "latency_ms": 15.45,
       "est_tokens": 227,
       "cart_count": 0,
       "cart_total": 0,
@@ -292,7 +288,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 51.06,
+      "latency_ms": 33.41,
       "est_tokens": 488,
       "cart_count": 0,
       "cart_total": 0,
@@ -317,7 +313,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 45.57,
+      "latency_ms": 35.24,
       "est_tokens": 1023,
       "cart_count": 1,
       "cart_total": 124,
@@ -343,7 +339,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 57.98,
+      "latency_ms": 35.49,
       "est_tokens": 1028,
       "cart_count": 1,
       "cart_total": 228,
@@ -368,7 +364,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 65.03,
+      "latency_ms": 33.77,
       "est_tokens": 1225,
       "cart_count": 1,
       "cart_total": 184,
@@ -385,19 +381,15 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 5,
+      "tool_calls": 1,
       "tools_used": [
-        "view_cart",
-        "search_restaurants",
-        "get_menu",
-        "add_to_cart",
-        "preview_order"
+        "view_cart"
       ],
-      "latency_ms": 137.0,
-      "est_tokens": 1019,
-      "cart_count": 1,
-      "cart_total": 405,
-      "reply_excerpt": "Here is your cart preview (safe for **jain**, free of **gluten**):\n- **1\u00d7 Quinoa Salad (Regular)** from **Biryani Hub 70** (spice 1/5)\n- Total: **\u20b9405** | Estim"
+      "latency_ms": 12.33,
+      "est_tokens": 241,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I'd love to help you order in **Hyderabad** (profile: **jain**, avoiding **gluten**)! What cuisine or spice level are you in the mood for, and what's your budge"
     },
     {
       "id": 17,
@@ -416,7 +408,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 68.46,
+      "latency_ms": 33.53,
       "est_tokens": 709,
       "cart_count": 0,
       "cart_total": 0,
@@ -436,7 +428,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 17.64,
+      "latency_ms": 13.9,
       "est_tokens": 227,
       "cart_count": 0,
       "cart_total": 0,
@@ -458,7 +450,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 57.63,
+      "latency_ms": 26.62,
       "est_tokens": 476,
       "cart_count": 0,
       "cart_total": 0,
@@ -486,7 +478,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 118.12,
+      "latency_ms": 72.96,
       "est_tokens": 1583,
       "cart_count": 0,
       "cart_total": 0,
@@ -512,7 +504,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 57.28,
+      "latency_ms": 36.79,
       "est_tokens": 1020,
       "cart_count": 1,
       "cart_total": 92,
@@ -536,7 +528,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 42.55,
+      "latency_ms": 25.95,
       "est_tokens": 1018,
       "cart_count": 1,
       "cart_total": 572,
@@ -553,19 +545,15 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 5,
+      "tool_calls": 1,
       "tools_used": [
-        "view_cart",
-        "search_restaurants",
-        "get_menu",
-        "add_to_cart",
-        "preview_order"
+        "view_cart"
       ],
-      "latency_ms": 60.08,
-      "est_tokens": 1014,
-      "cart_count": 1,
-      "cart_total": 286,
-      "reply_excerpt": "Here is your cart preview (safe for **jain**, free of **gluten**):\n- **1\u00d7 Jeera Rice** from **Masala Kitchen 17** (spice 1/5)\n- Total: **\u20b9286** | Estimated deli"
+      "latency_ms": 16.98,
+      "est_tokens": 239,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I'd love to help you order in **Pune** (profile: **jain**, avoiding **gluten**)! What cuisine or spice level are you in the mood for, and what's your budget?"
     },
     {
       "id": 24,
@@ -584,7 +572,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 67.66,
+      "latency_ms": 28.9,
       "est_tokens": 715,
       "cart_count": 0,
       "cart_total": 0,
@@ -604,7 +592,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 20.44,
+      "latency_ms": 12.01,
       "est_tokens": 227,
       "cart_count": 0,
       "cart_total": 0,
@@ -626,7 +614,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 51.68,
+      "latency_ms": 28.14,
       "est_tokens": 482,
       "cart_count": 0,
       "cart_total": 0,
@@ -651,7 +639,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 52.32,
+      "latency_ms": 36.41,
       "est_tokens": 1017,
       "cart_count": 1,
       "cart_total": 100,
@@ -677,7 +665,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 60.02,
+      "latency_ms": 56.0,
       "est_tokens": 1026,
       "cart_count": 1,
       "cart_total": 270,
@@ -702,7 +690,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 67.02,
+      "latency_ms": 34.53,
       "est_tokens": 1223,
       "cart_count": 1,
       "cart_total": 572,
@@ -719,19 +707,15 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 5,
+      "tool_calls": 1,
       "tools_used": [
-        "view_cart",
-        "search_restaurants",
-        "get_menu",
-        "add_to_cart",
-        "preview_order"
+        "view_cart"
       ],
-      "latency_ms": 58.11,
-      "est_tokens": 1021,
-      "cart_count": 1,
-      "cart_total": 409,
-      "reply_excerpt": "Here is your cart preview (safe for **jain**, free of **gluten**):\n- **1\u00d7 Medu Vada (Special)** from **Masala Junction 18** (spice 1/5)\n- Total: **\u20b9409** | Esti"
+      "latency_ms": 14.13,
+      "est_tokens": 240,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I'd love to help you order in **Chennai** (profile: **jain**, avoiding **gluten**)! What cuisine or spice level are you in the mood for, and what's your budget?"
     },
     {
       "id": 31,
@@ -750,7 +734,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 59.63,
+      "latency_ms": 31.38,
       "est_tokens": 710,
       "cart_count": 0,
       "cart_total": 0,
@@ -770,7 +754,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 22.41,
+      "latency_ms": 13.2,
       "est_tokens": 227,
       "cart_count": 0,
       "cart_total": 0,
@@ -792,7 +776,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 47.17,
+      "latency_ms": 36.56,
       "est_tokens": 480,
       "cart_count": 0,
       "cart_total": 0,
@@ -820,7 +804,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 134.04,
+      "latency_ms": 85.04,
       "est_tokens": 1514,
       "cart_count": 0,
       "cart_total": 0,
@@ -846,7 +830,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 88.95,
+      "latency_ms": 38.69,
       "est_tokens": 1024,
       "cart_count": 1,
       "cart_total": 126,
@@ -870,7 +854,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 49.88,
+      "latency_ms": 26.23,
       "est_tokens": 1019,
       "cart_count": 1,
       "cart_total": 456,
@@ -887,19 +871,15 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 5,
+      "tool_calls": 1,
       "tools_used": [
-        "view_cart",
-        "search_restaurants",
-        "get_menu",
-        "add_to_cart",
-        "preview_order"
+        "view_cart"
       ],
-      "latency_ms": 61.43,
-      "est_tokens": 1018,
-      "cart_count": 1,
-      "cart_total": 341,
-      "reply_excerpt": "Here is your cart preview (safe for **jain**, free of **gluten**):\n- **1\u00d7 Medu Vada** from **Sweet Corner 85** (spice 1/5)\n- Total: **\u20b9341** | Estimated deliver"
+      "latency_ms": 25.87,
+      "est_tokens": 241,
+      "cart_count": 0,
+      "cart_total": 0,
+      "reply_excerpt": "I'd love to help you order in **Bengaluru** (profile: **jain**, avoiding **gluten**)! What cuisine or spice level are you in the mood for, and what's your budge"
     },
     {
       "id": 38,
@@ -918,7 +898,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 43.23,
+      "latency_ms": 34.47,
       "est_tokens": 711,
       "cart_count": 0,
       "cart_total": 0,
@@ -938,7 +918,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 24.64,
+      "latency_ms": 13.94,
       "est_tokens": 227,
       "cart_count": 0,
       "cart_total": 0,
@@ -960,7 +940,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 55.79,
+      "latency_ms": 40.06,
       "est_tokens": 488,
       "cart_count": 0,
       "cart_total": 0,

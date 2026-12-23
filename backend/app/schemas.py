@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal
 from pydantic import BaseModel, Field
 
-DietType = Literal["veg", "jain", "eggetarian", "nonveg"]
+DietType = Literal["veg", "jain", "eggetarian", "egg", "nonveg"]
 
 
 class SignupRequest(BaseModel):
@@ -58,6 +58,17 @@ class UserProfileOut(BaseModel):
     diet: str
     allergens: list[str]
     budget: int
+
+
+class UserProfileToolOut(BaseModel):
+    user_id: str
+    name: str
+    city: str
+    address: str
+    diet: str
+    allergens: list[str]
+    budget: int
+    usuals: dict[str, Any]
 
 
 class AuthResponse(BaseModel):

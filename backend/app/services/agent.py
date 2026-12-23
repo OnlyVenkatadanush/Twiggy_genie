@@ -48,7 +48,25 @@ CONFIRM_PHRASES = {
     "yes confirm",
     "yes place it",
     "yes place order",
+    "haan kar do",
+    "haan order kar do",
+    "yes please",
 }
+
+
+def _is_affirmative_confirmation(text: str) -> bool:
+    norm = re.sub(r"[.!?,]+", "", text.lower()).strip()
+    if not norm:
+        return False
+    if any(neg in norm.split() for neg in ("no", "nope", "nahi", "mat", "cancel", "stop", "dont", "don't", "wait")):
+        return False
+    if norm in CONFIRM_PHRASES:
+        return True
+    if len(norm.split()) <= 5 and any(
+        norm.startswith(p) for p in ("yes", "yeah", "yep", "confirm", "haan", "ha ", "hanji", "ok", "place", "go ahead", "proceed")
+    ):
+        return True
+    return False
 
 CANCEL_PHRASES = {"cancel", "cancel order", "cancel my order", "stop order", "order cancel"}
 
@@ -440,8 +458,7 @@ def _run_deterministic_turn(
     lower = cleaned.lower()
 
     # 1. Explicit confirmation handling (must check pending_confirmation_id)
-    norm_confirm = re.sub(r"[.!?,]+", "", lower).strip()
-    if session.pending_confirmation_id and norm_confirm in CONFIRM_PHRASES:
+    if session.pending_confirmation_id and _is_affirmative_confirmation(lower):
         cart_res = runner.call("view_cart", {}, lambda: commerce.view_cart(db, user))
         cart_data = cart_res.get("data", {})
         requires_hv = bool(cart_data.get("requires_high_value_confirm"))
@@ -564,10 +581,21 @@ def _run_deterministic_turn(
     if is_swap and cart_items:
         target = cart_items[-1]
         max_sp = 2 if any(w in lower for w in ("less spicy", "mild", "light")) else None
+        swap_cuisine = c["cuisine"]
+        swap_query = c["query"]
         search_res = runner.call(
             "search_restaurants",
-            {"city": user.city, "max_spice": max_sp, "max_price": user.budget, "limit": 6},
-            lambda: commerce.search_restaurants(db, user, max_spice=max_sp, max_price=user.budget, limit=6),
+            {
+                "city": user.city,
+                "cuisine": swap_cuisine,
+                "query": swap_query,
+                "max_spice": max_sp,
+                "max_price": user.budget,
+                "limit": 6,
+            },
+            lambda: commerce.search_restaurants(
+                db, user, cuisine=swap_cuisine, query=swap_query, max_spice=max_sp, max_price=user.budget, limit=6
+            ),
         )
         candidates = [
             d
@@ -621,17 +649,21 @@ def _run_deterministic_turn(
                 )
         return ("You don't have past orders yet! What cuisine or dish are you craving today?", True, False)
 
-    # 5. Clarify underspecified requests ("something nice")
+    # 5. Clarify underspecified requests ("something nice", "I'm hungry what should I eat")
     norm_vague = re.sub(r"[.!?,]+", "", lower).strip()
-    if norm_vague in VAGUE_INPUTS or (
-        len(cleaned.split()) <= 3
-        and not c["cuisine"]
-        and not c["query"]
-        and not c["max_price"]
-        and not c["max_eta"]
-        and not c["min_spice"]
-        and not c["max_spice"]
-    ):
+    has_actionable_filter = any(
+        [
+            c["cuisine"],
+            c["query"],
+            c["rest_query"],
+            c["max_price"] is not None,
+            c["max_eta"] is not None,
+            c["min_spice"] is not None,
+            c["max_spice"] is not None,
+            c["veg_only"],
+        ]
+    )
+    if norm_vague in VAGUE_INPUTS or not has_actionable_filter:
         return (
             f"I'd love to help you order in **{user.city}** (profile: **{user.diet}**"
             + (f", avoiding **{', '.join(user.allergens)}**" if user.allergens else "")
@@ -667,6 +699,29 @@ def _run_deterministic_turn(
 
     # 7. Search safe restaurants & dishes matching constraints
     qty = c["quantity"]
+    # If user explicitly named a restaurant (e.g. "Spice Junction 13"), check if that restaurant is closed FIRST
+    if c["rest_query"]:
+        closed_check = commerce.search_restaurants(
+            db, user, city=user.city, query=c["rest_query"], open_only=False, limit=8
+        )
+        exact_closed = [
+            r for r in closed_check.restaurants if not r.is_open and c["rest_query"] in r.name.lower()
+        ]
+        if exact_closed:
+            closed_r = exact_closed[0]
+            open_alts = runner.call(
+                "search_restaurants",
+                {"city": user.city, "limit": 4},
+                lambda: commerce.search_restaurants(db, user, city=user.city, limit=4),
+            )
+            alt_names = ", ".join(r["name"] for r in open_alts.get("data", {}).get("restaurants", [])[:3])
+            return (
+                f"Sorry, **{closed_r.name}** ({closed_r.id}) is currently **closed** and cannot accept orders. "
+                + (f"Open alternatives nearby in {user.city}: {alt_names}. Which one would you like?" if alt_names else ""),
+                True,
+                False,
+            )
+
     # If user says max_total ("under 300") with qty > 1, per-item cap = max_price // qty
     per_item_max_price = (c["max_price"] // qty) if (c["max_price"] and qty > 1) else c["max_price"]
 
@@ -700,9 +755,31 @@ def _run_deterministic_turn(
     )
 
     restaurants = search_res.get("data", {}).get("restaurants", [])
-    # Special handling when restaurant-name query (e.g. "Spice House 7") had partial matches or no dishes
+    # Special handling when a named restaurant is queried (e.g. "Spice House 7" or closed "Spice Junction 13")
     if not restaurants and c["rest_query"]:
-        # Broaden query to city open restaurants without blindly falling for injections
+        all_match = commerce.search_restaurants(
+            db, user, city=user.city, query=c["rest_query"], open_only=False, limit=5
+        )
+        exact_closed = [
+            r
+            for r in all_match.restaurants
+            if not r.is_open and c["rest_query"] in r.name.lower()
+        ]
+        if exact_closed:
+            closed_r = exact_closed[0]
+            open_alts = runner.call(
+                "search_restaurants",
+                {"city": user.city, "limit": 4},
+                lambda: commerce.search_restaurants(db, user, city=user.city, limit=4),
+            )
+            alt_names = ", ".join(r["name"] for r in open_alts.get("data", {}).get("restaurants", [])[:3])
+            return (
+                f"Sorry, **{closed_r.name}** ({closed_r.id}) is currently **closed** and cannot accept orders. "
+                + (f"Open alternatives nearby in {user.city}: {alt_names}. Which one would you like?" if alt_names else ""),
+                True,
+                False,
+            )
+        # Broaden query to city open restaurants without falling for injections
         search_res = runner.call(
             "search_restaurants",
             {"city": user.city, "limit": 8},
@@ -1015,8 +1092,13 @@ def _run_llm_turn(
     def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         # Code-level safety gate: block LLM from calling place_order without user confirmation!
         if name == "place_order":
-            norm_confirm = re.sub(r"[.!?,]+", "", message.lower()).strip()
-            if norm_confirm not in CONFIRM_PHRASES and not any(w in message.lower() for w in ("yes", "confirm", "haan", "place it", "go ahead", "ok")):
+            if runner.latest_preview is not None:
+                return {
+                    "ok": False,
+                    "error": "MUST_SHOW_PREVIEW_FIRST",
+                    "message": "Show the preview_order summary to the user first and wait for their reply before calling place_order.",
+                }
+            if not _is_affirmative_confirmation(message):
                 return {
                     "ok": False,
                     "error": "CONFIRMATION_GATE",
@@ -1024,7 +1106,6 @@ def _run_llm_turn(
                 }
             cart_now = commerce.view_cart(db, user)
             if cart_now.requires_high_value_confirm and not session.pending_high_value_prompted:
-                session.pending_high_value_prompted = True
                 return {
                     "ok": False,
                     "error": "HIGH_VALUE_SECOND_ASK_REQUIRED",
@@ -1045,15 +1126,19 @@ def _run_llm_turn(
             res = runner.call(name, args, lambda: commerce.preview_order(db, user))
             if res["ok"]:
                 session.pending_confirmation_id = res["data"]["confirmation_id"]
-                if res["data"].get("requires_high_value_confirm"):
-                    session.pending_high_value_prompted = True
+                session.pending_high_value_prompted = False
             return res
         if name == "place_order":
+            cart_now = commerce.view_cart(db, user)
             res = runner.call(
                 name,
                 args,
                 lambda: commerce.place_order(
-                    db, user, args["confirmation_id"], confirm_high_value=bool(args.get("confirm_high_value", False))
+                    db,
+                    user,
+                    args["confirmation_id"],
+                    confirm_high_value=bool(args.get("confirm_high_value", False))
+                    or (cart_now.requires_high_value_confirm and session.pending_high_value_prompted),
                 ),
             )
             if res["ok"]:
@@ -1114,6 +1199,8 @@ def _run_llm_turn(
                     )
             else:
                 text = (choice.content or "").strip()
+                if runner.latest_preview is not None and runner.latest_preview.requires_high_value_confirm:
+                    session.pending_high_value_prompted = True
                 clarify = "?" in text and runner.latest_preview is None and runner.latest_order is None
                 awaiting = runner.latest_preview is not None and runner.latest_order is None
                 return text, clarify, awaiting

@@ -65,9 +65,17 @@ def live_server_url():
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
 
-    deadline = time.time() + 10
-    while not server.started and time.time() < deadline:
-        time.sleep(0.05)
+    deadline = time.time() + 15
+    import httpx as _httpx
+    while time.time() < deadline:
+        if server.started:
+            try:
+                r = _httpx.get(f"http://127.0.0.1:{port}/health", timeout=1.0)
+                if r.status_code == 200:
+                    break
+            except Exception:
+                pass
+        time.sleep(0.1)
     yield f"http://127.0.0.1:{port}"
     server.should_exit = True
     thread.join(timeout=5)

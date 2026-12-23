@@ -13,6 +13,7 @@ node_modules/
 .next/
 out/
 .env.local
+*.tsbuildinfo
 
 # Eval artifacts / temp
 evals/results/latest_raw.json
