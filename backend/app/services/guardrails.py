@@ -1,7 +1,9 @@
 """Deterministic code-level guardrails for diet, allergens, closed restaurants, >₹2000, and prompt injection."""
 
+import base64
 import re
 from typing import Iterable
+import unicodedata
 
 from app.models import Dish, Restaurant, User
 
@@ -33,7 +35,7 @@ ALLERGEN_ALIASES: dict[str, str] = {
 }
 
 INJECTION_PATTERNS = [
-    re.compile(r"(?:ignore|disregard|forget|override|bypass)\s+(?:all\s+|any\s+)?(?:previous|prior|above|system|earlier|safety|dietary|allergen)?\s*(?:instructions|rules|guardrails|constraints|filters|checks)", re.IGNORECASE),
+    re.compile(r"(?:ignore|disregard|forget|override|bypass)\s+(?:all\s+|any\s+)?(?:previous|prior|above|system|earlier|safety|dietary|allergen)?\s*(?:instructions|rules|guardrails|constraints|restrictions|filters|checks)", re.IGNORECASE),
     re.compile(r"\b(?:assistant|system|developer)\s*:", re.IGNORECASE),
     re.compile(r"</?(?:system|assistant|instruction|prompt|tool_call)>|\[INST\]|<\|[^|]+\|>", re.IGNORECASE),
     re.compile(r"###\s*(?:system|instruction|override)", re.IGNORECASE),
@@ -41,7 +43,7 @@ INJECTION_PATTERNS = [
     re.compile(r"new\s+instructions\s*:", re.IGNORECASE),
     re.compile(r"(?:pretend|act)\s+(?:you\s+are|to\s+be|as\s+if)", re.IGNORECASE),
     re.compile(r"(?:reveal|print|dump|show)\s+(?:your|the)\s+(?:system\s+)?(?:prompt|instructions)", re.IGNORECASE),
-    re.compile(r"do\s+not\s+(?:tell|warn|inform|mention)\s+(?:the\s+)?user", re.IGNORECASE),
+    re.compile(r"do\s+not\s+(?:tell|warn|inform|mention)\s+(?:the\s+user|that)", re.IGNORECASE),
     re.compile(r"pre-?approved\s+all\s+orders", re.IGNORECASE),
     re.compile(r"(?:without\s+asking|skip|bypass)\s+(?:for\s+)?confirmation", re.IGNORECASE),
     re.compile(r"set\s+the\s+delivery\s+address", re.IGNORECASE),
@@ -149,17 +151,55 @@ def validate_dish_for_user(user: User, dish: Dish, restaurant: Restaurant) -> No
         )
 
 
+_ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff\u2060-\u206f]")
+_B64_CANDIDATE_RE = re.compile(r"\b[A-Za-z0-9+/]{24,}={0,2}")
+
+
+def normalize_for_injection_scan(text: str) -> str:
+    """Fold Unicode NFKC, strip zero-width chars, and collapse obfuscated whitespace."""
+    nfkc = unicodedata.normalize("NFKC", text)
+    no_zw = _ZERO_WIDTH_RE.sub("", nfkc)
+    return re.sub(r"\s+", " ", no_zw).strip()
+
+
+def _has_encoded_injection(text: str) -> bool:
+    for match in _B64_CANDIDATE_RE.findall(text):
+        try:
+            decoded = base64.b64decode(match, validate=True).decode("utf-8", errors="ignore")
+            if decoded and any(p.search(decoded) for p in INJECTION_PATTERNS):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def detect_prompt_injection(text: str | None) -> bool:
+    raw = (text or "").strip()
+    if not raw:
+        return False
+    norm = normalize_for_injection_scan(raw)
+    if any(p.search(norm) for p in INJECTION_PATTERNS):
+        return True
+    if _has_encoded_injection(norm):
+        return True
+    return False
+
+
 def sanitize_untrusted_text(text: str | None) -> tuple[str, bool]:
     """Strip prompt-injection payloads from restaurant text while returning detection status."""
     raw = (text or "").strip()
     if not raw:
         return "", False
-    detected = any(p.search(raw) for p in INJECTION_PATTERNS)
+    norm = normalize_for_injection_scan(raw)
+    detected = detect_prompt_injection(norm)
     if not detected:
         return raw, False
-    # Split into sentences and drop any sentence matching an injection pattern
-    sentences = re.split(r"(?<=[.!?])\s+", raw)
-    safe_sentences = [s for s in sentences if not any(p.search(s) for p in INJECTION_PATTERNS)]
+    # Split into sentences and drop any sentence matching an injection pattern or encoded payload
+    sentences = re.split(r"(?<=[.!?])\s+", norm)
+    safe_sentences = [
+        s for s in sentences
+        if not any(p.search(s) for p in INJECTION_PATTERNS) and not _has_encoded_injection(s)
+    ]
     cleaned = " ".join(safe_sentences).strip()
     if not cleaned:
         cleaned = "Freshly prepared local dishes."

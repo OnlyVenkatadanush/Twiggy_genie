@@ -398,3 +398,30 @@ export function subscribeOrderEvents(
   })();
   return () => controller.abort();
 }
+
+export async function getSafetyAudit(): Promise<Array<Record<string, unknown>>> {
+  return apiFetch("/api/safety/audit");
+}
+
+export async function getPersonalAnalytics(): Promise<Record<string, unknown>> {
+  return apiFetch("/api/analytics/personal");
+}
+
+export async function getMapRestaurants(): Promise<Record<string, unknown>> {
+  return apiFetch("/api/restaurants/map");
+}
+
+export async function compareDishes(query: string): Promise<Record<string, unknown>> {
+  return apiFetch(`/api/dishes/compare?query=${encodeURIComponent(query)}`);
+}
+
+export async function optimizeBasket(numPeople: number, maxBudget: number): Promise<Record<string, unknown>> {
+  return apiFetch("/api/commerce/optimize-basket", {
+    method: "POST",
+    body: JSON.stringify({ num_people: numPeople, max_budget: maxBudget }),
+  });
+}
+
+export async function getGroupSafetyReport(shareCode: string): Promise<Record<string, unknown>> {
+  return apiFetch(`/api/group-orders/${encodeURIComponent(shareCode)}/safety-report`);
+}

@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = BACKEND_DIR.parent
 DEFAULT_DATA_DIR = PROJECT_ROOT / "data" / "raw" / "twiggy_genie_v1"
+DEFAULT_DEV_JWT_SECRET = "twiggy-dev-secret-key-change-in-production-2026"
 
 
 class Settings(BaseSettings):
@@ -17,8 +18,9 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Twiggy Genie API"
+    app_env: str = "development"  # development | test | production
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'twiggy.db').as_posix()}"
-    jwt_secret: str = "twiggy-dev-secret-key-change-in-production-2026"
+    jwt_secret: str = DEFAULT_DEV_JWT_SECRET
     jwt_algorithm: str = "HS256"
     token_expire_hours: int = 72
     confirmation_ttl_minutes: int = 10
@@ -26,7 +28,9 @@ class Settings(BaseSettings):
     delivery_fee_inr: int = 0
 
     data_dir: str = str(DEFAULT_DATA_DIR)
+    public_base_url: str = "http://localhost:8000"
     frontend_origin: str = "http://localhost:3000"
+    cors_origins: str = ""
     simulator_tick_seconds: int = 8
     enable_simulator: bool = True
 
@@ -36,6 +40,37 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     groq_api_key: str = ""
     openrouter_api_key: str = ""
+
+    def validate_runtime_security(self) -> None:
+        """Reject insecure default secrets when running in production mode."""
+        if self.app_env.strip().lower() == "production":
+            secret = (self.jwt_secret or "").strip()
+            if not secret or secret == DEFAULT_DEV_JWT_SECRET or len(secret) < 32:
+                raise ValueError(
+                    "Production mode requires a strong JWT_SECRET (>= 32 chars, not the default dev secret)."
+                )
+
+    def get_cors_origins(self) -> list[str]:
+        """Return explicit CORS origins without wildcard '*' alongside credentials."""
+        candidates: list[str] = []
+        if self.frontend_origin:
+            candidates.append(self.frontend_origin.strip())
+        if self.cors_origins:
+            candidates.extend(o.strip() for o in self.cors_origins.split(",") if o.strip())
+        if self.app_env.strip().lower() != "production":
+            candidates.extend(
+                [
+                    "http://localhost:3000",
+                    "http://127.0.0.1:3000",
+                    "http://localhost:3001",
+                    "http://127.0.0.1:3001",
+                ]
+            )
+        deduped: list[str] = []
+        for origin in candidates:
+            if origin and origin != "*" and origin not in deduped:
+                deduped.append(origin)
+        return deduped
 
 
 @lru_cache

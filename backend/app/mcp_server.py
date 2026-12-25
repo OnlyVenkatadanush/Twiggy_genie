@@ -10,6 +10,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 
+from app.config import get_settings
 from app.db import SessionLocal
 from app.models import User
 from app.schemas import (
@@ -23,7 +24,7 @@ from app.schemas import (
 )
 from app.security import resolve_user_by_token
 from app.services import commerce
-from app.services.commerce import CommerceError
+from app.services.mcp_observability import run_observed_mcp_tool
 
 
 class TwiggyTokenVerifier(TokenVerifier):
@@ -58,6 +59,7 @@ def _require_authenticated_user(db) -> User:
 
 def create_mcp_server():
     """Create a fresh MCPServer instance and its Streamable HTTP Starlette ASGI app."""
+    settings = get_settings()
     mcp = MCPServer(
         name="Twiggy Genie MCP",
         instructions=(
@@ -67,7 +69,7 @@ def create_mcp_server():
             "(plus extra confirmation above ₹2,000)."
         ),
         auth=AuthSettings(
-            issuer_url=AnyHttpUrl("http://localhost:8000"),
+            issuer_url=AnyHttpUrl(settings.public_base_url),
             resource_server_url=None,
             required_scopes=["twiggy:mcp"],
         ),
@@ -98,23 +100,27 @@ def create_mcp_server():
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
-            return commerce.search_restaurants(
+            return run_observed_mcp_tool(
                 db,
                 user,
-                city=city,
-                cuisine=cuisine,
-                query=query,
-                max_price=max_price,
-                min_rating=min_rating,
-                max_eta_minutes=max_eta_minutes,
-                min_spice=min_spice,
-                max_spice=max_spice,
-                veg_only=veg_only,
-                open_only=open_only,
-                limit=limit,
+                "search_restaurants",
+                {"city": city, "cuisine": cuisine, "query": query, "max_price": max_price},
+                lambda: commerce.search_restaurants(
+                    db,
+                    user,
+                    city=city,
+                    cuisine=cuisine,
+                    query=query,
+                    max_price=max_price,
+                    min_rating=min_rating,
+                    max_eta_minutes=max_eta_minutes,
+                    min_spice=min_spice,
+                    max_spice=max_spice,
+                    veg_only=veg_only,
+                    open_only=open_only,
+                    limit=limit,
+                ),
             )
-        except CommerceError as exc:
-            raise ToolError(f"[{exc.code}] {exc.message}") from exc
         finally:
             db.close()
 
@@ -136,18 +142,22 @@ def create_mcp_server():
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
-            return commerce.get_menu(
+            return run_observed_mcp_tool(
                 db,
                 user,
-                restaurant_id,
-                safe_only=safe_only,
-                max_price=max_price,
-                min_spice=min_spice,
-                max_spice=max_spice,
-                query=query,
+                "get_menu",
+                {"restaurant_id": restaurant_id, "safe_only": safe_only},
+                lambda: commerce.get_menu(
+                    db,
+                    user,
+                    restaurant_id,
+                    safe_only=safe_only,
+                    max_price=max_price,
+                    min_spice=min_spice,
+                    max_spice=max_spice,
+                    query=query,
+                ),
             )
-        except CommerceError as exc:
-            raise ToolError(f"[{exc.code}] {exc.message}") from exc
         finally:
             db.close()
 
@@ -165,9 +175,13 @@ def create_mcp_server():
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
-            return commerce.add_to_cart(db, user, dish_id, quantity)
-        except CommerceError as exc:
-            raise ToolError(f"[{exc.code}] {exc.message}") from exc
+            return run_observed_mcp_tool(
+                db,
+                user,
+                "add_to_cart",
+                {"dish_id": dish_id, "quantity": quantity},
+                lambda: commerce.add_to_cart(db, user, dish_id, quantity),
+            )
         finally:
             db.close()
 
@@ -182,9 +196,13 @@ def create_mcp_server():
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
-            return commerce.update_cart_item(db, user, dish_id, quantity)
-        except CommerceError as exc:
-            raise ToolError(f"[{exc.code}] {exc.message}") from exc
+            return run_observed_mcp_tool(
+                db,
+                user,
+                "update_cart_item",
+                {"dish_id": dish_id, "quantity": quantity},
+                lambda: commerce.update_cart_item(db, user, dish_id, quantity),
+            )
         finally:
             db.close()
 
@@ -196,7 +214,7 @@ def create_mcp_server():
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
-            return commerce.view_cart(db, user)
+            return run_observed_mcp_tool(db, user, "view_cart", {}, lambda: commerce.view_cart(db, user))
         finally:
             db.close()
 
@@ -211,9 +229,7 @@ def create_mcp_server():
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
-            return commerce.preview_order(db, user)
-        except CommerceError as exc:
-            raise ToolError(f"[{exc.code}] {exc.message}") from exc
+            return run_observed_mcp_tool(db, user, "preview_order", {}, lambda: commerce.preview_order(db, user))
         finally:
             db.close()
 
@@ -234,9 +250,13 @@ def create_mcp_server():
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
-            return commerce.place_order(db, user, confirmation_id, confirm_high_value=confirm_high_value)
-        except CommerceError as exc:
-            raise ToolError(f"[{exc.code}] {exc.message}") from exc
+            return run_observed_mcp_tool(
+                db,
+                user,
+                "place_order",
+                {"confirmation_id": confirmation_id, "confirm_high_value": confirm_high_value},
+                lambda: commerce.place_order(db, user, confirmation_id, confirm_high_value=confirm_high_value),
+            )
         finally:
             db.close()
 
@@ -250,9 +270,13 @@ def create_mcp_server():
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
-            return commerce.track_order(db, user, order_id)
-        except CommerceError as exc:
-            raise ToolError(f"[{exc.code}] {exc.message}") from exc
+            return run_observed_mcp_tool(
+                db,
+                user,
+                "track_order",
+                {"order_id": order_id},
+                lambda: commerce.track_order(db, user, order_id),
+            )
         finally:
             db.close()
 
@@ -266,9 +290,13 @@ def create_mcp_server():
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
-            return commerce.cancel_order(db, user, order_id)
-        except CommerceError as exc:
-            raise ToolError(f"[{exc.code}] {exc.message}") from exc
+            return run_observed_mcp_tool(
+                db,
+                user,
+                "cancel_order",
+                {"order_id": order_id},
+                lambda: commerce.cancel_order(db, user, order_id),
+            )
         finally:
             db.close()
 
@@ -280,16 +308,70 @@ def create_mcp_server():
         db = SessionLocal()
         try:
             user = _require_authenticated_user(db)
-            usuals = commerce.get_user_usuals(db, user)
-            return UserProfileToolOut(
-                user_id=user.id,
-                name=user.name,
-                city=user.city,
-                address=user.address,
-                diet=user.diet,
-                allergens=list(user.allergens or []),
-                budget=user.budget,
-                usuals=usuals,
+            return run_observed_mcp_tool(
+                db,
+                user,
+                "get_user_profile",
+                {},
+                lambda: UserProfileToolOut(
+                    user_id=user.id,
+                    name=user.name,
+                    city=user.city,
+                    address=user.address,
+                    diet=user.diet,
+                    allergens=list(user.allergens or []),
+                    budget=user.budget,
+                    usuals=commerce.get_user_usuals(db, user),
+                ),
+            )
+        finally:
+            db.close()
+
+    @mcp.tool(
+        name="get_capabilities",
+        description="Discover Twiggy MCP tools, mandatory arguments, error codes, user permissions, and confirmation rules.",
+    )
+    def get_capabilities_tool() -> dict:
+        db = SessionLocal()
+        try:
+            user = _require_authenticated_user(db)
+            return run_observed_mcp_tool(
+                db,
+                user,
+                "get_capabilities",
+                {},
+                lambda: {
+                    "server": "Twiggy Genie MCP",
+                    "authenticated_user": {"id": user.id, "city": user.city, "diet": user.diet, "budget": user.budget},
+                    "confirmation_policy": {
+                        "preview_required_before_place_order": True,
+                        "high_value_threshold_inr": 2000,
+                        "cart_version_bound": True,
+                    },
+                    "error_codes": [
+                        "RESTAURANT_CLOSED",
+                        "DIET_VIOLATION",
+                        "ALLERGEN_VIOLATION",
+                        "STALE_CONFIRMATION",
+                        "CONFIRMATION_EXPIRED",
+                        "CONFIRMATION_ALREADY_USED",
+                        "HIGH_VALUE_CONFIRMATION_REQUIRED",
+                        "PRICE_CHANGED_AFTER_PREVIEW",
+                    ],
+                    "tools": [
+                        {"name": "search_restaurants", "mandatory": [], "requires_confirmation": False},
+                        {"name": "get_menu", "mandatory": ["restaurant_id"], "requires_confirmation": False},
+                        {"name": "add_to_cart", "mandatory": ["dish_id"], "requires_confirmation": False},
+                        {"name": "update_cart_item", "mandatory": ["dish_id", "quantity"], "requires_confirmation": False},
+                        {"name": "view_cart", "mandatory": [], "requires_confirmation": False},
+                        {"name": "preview_order", "mandatory": [], "requires_confirmation": False},
+                        {"name": "place_order", "mandatory": ["confirmation_id"], "requires_confirmation": True},
+                        {"name": "track_order", "mandatory": [], "requires_confirmation": False},
+                        {"name": "cancel_order", "mandatory": ["order_id"], "requires_confirmation": False},
+                        {"name": "get_user_profile", "mandatory": [], "requires_confirmation": False},
+                        {"name": "get_capabilities", "mandatory": [], "requires_confirmation": False},
+                    ],
+                },
             )
         finally:
             db.close()

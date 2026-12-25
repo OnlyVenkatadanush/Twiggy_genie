@@ -1,0 +1,13 @@
+{
+  "timestamp_utc": "2026-12-25T11:36:01.062805+00:00",
+  "architectures": {
+    "baseline_deterministic": {
+      "total": 40,
+      "passed": 40,
+      "pass_rate_pct": 100.0,
+      "avg_latency_ms": 172.64,
+      "total_elapsed_ms": 48549.5,
+      "failures": []
+    }
+  }
+}

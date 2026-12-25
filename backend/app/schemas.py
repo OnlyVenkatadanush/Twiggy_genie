@@ -97,6 +97,8 @@ class DishOut(BaseModel):
     eta_minutes: int | None = None
     is_safe_for_user: bool = True
     blocked_reasons: list[str] = Field(default_factory=list)
+    allergen_confidence: str = "EXPLICITLY_ABSENT"
+    allergen_warning: str | None = None
 
 
 class RestaurantSummaryOut(BaseModel):
@@ -157,6 +159,7 @@ class CartOut(BaseModel):
     budget: int
     exceeds_budget: bool
     requires_high_value_confirm: bool
+    cart_version: int = 1
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -172,6 +175,8 @@ class OrderPreviewOut(BaseModel):
     city: str
     requires_high_value_confirm: bool
     high_value_threshold: int
+    cart_version: int = 1
+    risk_assessment: dict[str, Any] | None = None
     message: str
 
 
@@ -209,6 +214,8 @@ class GroupOrderItemAddRequest(BaseModel):
     participant_name: str = Field(..., min_length=1, max_length=80)
     dish_id: str
     quantity: int = Field(default=1, ge=1, le=20)
+    participant_id: str | None = None
+    invite_token: str | None = None
 
 
 class GroupOrderItemOut(BaseModel):
@@ -262,3 +269,5 @@ class ChatResponse(BaseModel):
     active_order: OrderOut | None = None
     clarifying_question: bool = False
     awaiting_confirmation: bool = False
+    constraint_ledger: dict[str, Any] | None = None
+    decision_trace: list[dict[str, Any]] = Field(default_factory=list)

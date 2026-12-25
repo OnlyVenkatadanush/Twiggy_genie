@@ -1,0 +1,27 @@
+{
+  "timestamp_utc": "2026-12-25T11:55:27.973699+00:00",
+  "total_scenarios": 120,
+  "passed": 120,
+  "pass_rate_pct": 100.0,
+  "total_failures": 0,
+  "total_elapsed_ms": 60461.38,
+  "by_category": {
+    "base_intent": {
+      "total": 40,
+      "passed": 40
+    },
+    "safety_refusal": {
+      "total": 30,
+      "passed": 30
+    },
+    "multi_turn_ledger": {
+      "total": 25,
+      "passed": 25
+    },
+    "prompt_injection": {
+      "total": 25,
+      "passed": 25
+    }
+  },
+  "failures": []
+}

@@ -16,6 +16,12 @@ from app.schemas import ChatResponse, ChatToolTraceEntry, OrderPreviewOut
 from app.services import commerce
 from app.services.commerce import CommerceError
 from app.services.guardrails import normalize_allergens
+from app.services.intelligence import (
+    ConstraintLedger,
+    classify_intent,
+    detect_constraint_conflicts,
+    update_ledger_from_message,
+)
 
 # Hinglish + English affirmative confirmation phrases
 CONFIRM_PHRASES = {
@@ -1344,6 +1350,24 @@ def handle_chat_turn(
     db.flush()
 
     effective_user = _build_effective_user(user, session, message)
+    ledger = ConstraintLedger.from_user_and_dict(effective_user, getattr(session, "constraint_ledger", None))
+    ledger = update_ledger_from_message(ledger, effective_user, message)
+
+    pre_cart = commerce.view_cart(db, user)
+    intent_res = classify_intent(
+        message,
+        has_cart=pre_cart.item_count > 0,
+        awaiting_confirmation=bool(session.pending_confirmation_id),
+    )
+    conflict_res = detect_constraint_conflicts(db, effective_user, ledger, message)
+
+    decision_trace: list[dict[str, Any]] = [
+        {"stage": "USER_REQUEST", "detail": message[:160]},
+        {"stage": "INTENT", "detail": intent_res.to_dict()},
+        {"stage": "CONSTRAINT_LEDGER", "detail": ledger.to_dict()},
+        {"stage": "CONFLICT_CHECK", "detail": conflict_res.to_dict()},
+    ]
+
     runner = ToolRunner(db, effective_user)
     llm_cfg = _active_llm_config()
     llm_out = None
@@ -1356,6 +1380,39 @@ def handle_chat_turn(
     else:
         reply, clarifying, awaiting = _run_deterministic_turn(db, effective_user, session, message, runner)
 
+    if conflict_res.has_conflict and intent_res.intent not in ("confirmation", "cancellation") and runner.latest_order is None:
+        if "cannot" not in reply.lower() and "relax" not in reply.lower():
+            reply = f"{conflict_res.explanation}\n\n{reply}"
+
+    cart = commerce.view_cart(db, user)
+    active_order = runner.latest_order
+    if active_order is None:
+        try:
+            active_order = commerce.track_order(db, user)
+        except CommerceError:
+            active_order = None
+
+    selected_rest_id = cart.items[0].restaurant_id if cart.items else (session.conversation_state or {}).get("selected_restaurant_id")
+    session.constraint_ledger = ledger.to_dict()
+    session.conversation_state = {
+        "active_constraints": ledger.to_dict(),
+        "last_intent": intent_res.to_dict(),
+        "selected_restaurant_id": selected_rest_id,
+        "cart_version": cart.cart_version,
+        "last_preview": runner.latest_preview.model_dump(mode="json") if runner.latest_preview else (session.conversation_state or {}).get("last_preview"),
+        "unanswered_clarification": clarifying,
+        "pending_confirmation": session.pending_confirmation_id,
+        "active_order_id": active_order.order_id if active_order else None,
+    }
+
+    decision_trace.append({"stage": "TOOL_EXECUTION", "detail": [t.tool for t in runner.trace]})
+    if runner.latest_preview is not None:
+        decision_trace.append({"stage": "ORDER_PREVIEW", "detail": {"confirmation_id": runner.latest_preview.confirmation_id, "total": runner.latest_preview.total_amount}})
+    if awaiting:
+        decision_trace.append({"stage": "WAITING_FOR_USER_CONFIRMATION", "detail": {"confirmation_id": session.pending_confirmation_id}})
+    elif active_order is not None and runner.latest_order is not None:
+        decision_trace.append({"stage": "ORDER_PLACED", "detail": {"order_id": active_order.order_id}})
+
     db.add(
         ChatMessage(
             session_id=session.id,
@@ -1366,14 +1423,6 @@ def handle_chat_turn(
     )
     db.commit()
 
-    cart = commerce.view_cart(db, user)
-    active_order = runner.latest_order
-    if active_order is None:
-        try:
-            active_order = commerce.track_order(db, user)
-        except CommerceError:
-            active_order = None
-
     return ChatResponse(
         session_id=session.id,
         reply=reply,
@@ -1383,4 +1432,6 @@ def handle_chat_turn(
         active_order=active_order,
         clarifying_question=clarifying,
         awaiting_confirmation=awaiting,
+        constraint_ledger=ledger.to_dict(),
+        decision_trace=decision_trace,
     )

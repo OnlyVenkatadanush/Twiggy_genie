@@ -41,6 +41,9 @@ class User(Base):
     diet: Mapped[str] = mapped_column(String(32), default="veg")  # veg | jain | eggetarian | nonveg
     allergens: Mapped[list[str]] = mapped_column(JSON, default=list)
     budget: Mapped[int] = mapped_column(Integer, default=500)
+    cart_version: Mapped[int] = mapped_column(Integer, default=1)
+    failed_checkout_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    proactive_opt_in: Mapped[bool] = mapped_column(Boolean, default=False)
     is_eval_user: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -119,6 +122,8 @@ class OrderConfirmation(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)  # conf_<random>
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     cart_hash: Mapped[str] = mapped_column(String(64))
+    cart_version: Mapped[int] = mapped_column(Integer, default=1)
+    subtotal: Mapped[int] = mapped_column(Integer, default=0)
     total_amount: Mapped[int] = mapped_column(Integer)
     requires_high_value_confirm: Mapped[bool] = mapped_column(Boolean, default=False)
     eta_minutes: Mapped[int] = mapped_column(Integer)
@@ -170,10 +175,13 @@ class GroupOrder(Base):
     title: Mapped[str] = mapped_column(String(120), default="Team Lunch")
     city: Mapped[str] = mapped_column(String(64), default="Bengaluru")
     status: Mapped[str] = mapped_column(String(24), default="OPEN")  # OPEN | LOCKED | ORDERED
+    budget_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     placed_order_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     items: Mapped[list["GroupOrderItem"]] = relationship(back_populates="group_order", cascade="all, delete-orphan")
+    participants: Mapped[list["GroupParticipant"]] = relationship(back_populates="group_order", cascade="all, delete-orphan")
+    votes: Mapped[list["GroupVote"]] = relationship(back_populates="group_order", cascade="all, delete-orphan")
 
 
 class GroupOrderItem(Base):
@@ -181,9 +189,11 @@ class GroupOrderItem(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     group_order_id: Mapped[str] = mapped_column(ForeignKey("group_orders.id", ondelete="CASCADE"), index=True)
+    participant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     participant_name: Mapped[str] = mapped_column(String(80))
     dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id", ondelete="CASCADE"))
     quantity: Mapped[int] = mapped_column(Integer, default=1)
+    approved: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     group_order: Mapped["GroupOrder"] = relationship(back_populates="items")
@@ -198,6 +208,8 @@ class ChatSession(Base):
     title: Mapped[str] = mapped_column(String(160), default="New Order Chat")
     pending_confirmation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     pending_high_value_prompted: Mapped[bool] = mapped_column(Boolean, default=False)
+    constraint_ledger: Mapped[dict] = mapped_column(JSON, default=dict)
+    conversation_state: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -217,3 +229,88 @@ class ChatMessage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     session: Mapped["ChatSession"] = relationship(back_populates="messages")
+
+
+class SafetyAuditLog(Base):
+    __tablename__ = "safety_audit_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    action: Mapped[str] = mapped_column(String(64), index=True)
+    requested_item: Mapped[str] = mapped_column(String(255), default="")
+    decision: Mapped[str] = mapped_column(String(32), index=True)  # ALLOW | BLOCK | REQUIRE_CLARIFICATION | REQUIRE_USER_CONFIRMATION
+    reason_codes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    cart_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    order_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    correlation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class GroupParticipant(Base):
+    __tablename__ = "group_participants"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    group_order_id: Mapped[str] = mapped_column(ForeignKey("group_orders.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    diet: Mapped[str] = mapped_column(String(32), default="veg")
+    allergens: Mapped[list[str]] = mapped_column(JSON, default=list)
+    role: Mapped[str] = mapped_column(String(24), default="participant")  # host | participant
+    invite_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved: Mapped[bool] = mapped_column(Boolean, default=True)
+    removed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    group_order: Mapped["GroupOrder"] = relationship(back_populates="participants")
+
+
+class GroupVote(Base):
+    __tablename__ = "group_votes"
+    __table_args__ = (UniqueConstraint("group_order_id", "participant_id", "restaurant_id", name="uq_group_vote"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    group_order_id: Mapped[str] = mapped_column(ForeignKey("group_orders.id", ondelete="CASCADE"), index=True)
+    participant_id: Mapped[str] = mapped_column(String(36), index=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    group_order: Mapped["GroupOrder"] = relationship(back_populates="votes")
+
+
+class McpAuditLog(Base):
+    __tablename__ = "mcp_audit_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    correlation_id: Mapped[str] = mapped_column(String(64), index=True)
+    tool_name: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    client_label: Mapped[str] = mapped_column(String(80), default="mcp_client")
+    duration_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    success: Mapped[bool] = mapped_column(Boolean, default=True)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    request_summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserPreferenceSignal(Base):
+    __tablename__ = "user_preference_signals"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    signal_type: Mapped[str] = mapped_column(String(32))  # accepted | rejected | ordered
+    cuisine: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    dish_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    spice_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    price: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    weight: Mapped[float] = mapped_column(Float, default=1.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RateLimitEvent(Base):
+    __tablename__ = "rate_limit_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    bucket_key: Mapped[str] = mapped_column(String(160), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

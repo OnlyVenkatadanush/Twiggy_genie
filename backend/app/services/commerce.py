@@ -42,6 +42,12 @@ from app.services.guardrails import (
     sanitize_untrusted_text,
     validate_dish_for_user,
 )
+from app.services.safety import (
+    OrderRiskEngine,
+    SafetyPolicyEngine,
+    assess_allergen_transparency,
+    record_safety_audit,
+)
 from app.services.simulator import STATUS_NOTES, TERMINAL_STATUSES, broker
 
 
@@ -71,6 +77,7 @@ def compute_travel_minutes(user: User, restaurant: Restaurant) -> tuple[float, i
 
 def _dish_to_out(user: User, dish: Dish, restaurant: Restaurant, travel_minutes: int) -> DishOut:
     safe, reasons = evaluate_dish_safety(user, dish, restaurant)
+    allergen_assess = assess_allergen_transparency(user.allergens, dish)
     return DishOut(
         id=dish.id,
         restaurant_id=dish.restaurant_id,
@@ -83,9 +90,11 @@ def _dish_to_out(user: User, dish: Dish, restaurant: Restaurant, travel_minutes:
         price=dish.price,
         prep_minutes=dish.prep_minutes,
         rating=dish.rating,
-        eta_minutes=dish.prep_minutes + travel_minutes,
+        eta_minutes=dish.prep_minutes + travel_min if False else dish.prep_minutes + travel_minutes,
         is_safe_for_user=safe,
         blocked_reasons=reasons,
+        allergen_confidence=allergen_assess.status,
+        allergen_warning=allergen_assess.warning,
     )
 
 
@@ -302,6 +311,8 @@ def view_cart(db: Session, user: User) -> CartOut:
 
     delivery_fee = settings.delivery_fee_inr if items else 0
     total = subtotal + delivery_fee
+    db_user = db.get(User, user.id)
+    current_cart_version = (getattr(db_user, "cart_version", None) if db_user else None) or getattr(user, "cart_version", 1) or 1
     return CartOut(
         user_id=user.id,
         items=items,
@@ -313,8 +324,19 @@ def view_cart(db: Session, user: User) -> CartOut:
         budget=user.budget,
         exceeds_budget=total > user.budget,
         requires_high_value_confirm=total > settings.high_value_threshold_inr,
+        cart_version=current_cart_version,
         warnings=warnings,
     )
+
+
+def _bump_cart_version(db: Session, user: User) -> int:
+    db_user = db.get(User, user.id)
+    cur = (getattr(db_user, "cart_version", None) if db_user else None) or getattr(user, "cart_version", 1) or 1
+    new_ver = cur + 1
+    if db_user is not None:
+        db_user.cart_version = new_ver
+    user.cart_version = new_ver
+    return new_ver
 
 
 def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1) -> CartOut:
@@ -327,16 +349,23 @@ def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1) -> Car
     if dish is None:
         raise CommerceError("DISH_NOT_FOUND", f"Dish {dish_id} not found.", status_code=404)
 
-    try:
-        validate_dish_for_user(user, dish, dish.restaurant)
-    except GuardrailViolationError as exc:
-        raise CommerceError(exc.code, exc.message, status_code=400, details=exc.details) from exc
+    policy = SafetyPolicyEngine.evaluate_dish_operation(
+        db, user, "add_to_cart", dish, dish.restaurant, quantity=quantity
+    )
+    if not policy.allowed:
+        code = policy.reason_codes[0] if policy.reason_codes else "SAFETY_BLOCKED"
+        if code == "DIET_CONFLICT":
+            code = "DIET_VIOLATION"
+        elif code in ("ALLERGEN_CONFLICT", "ALLERGEN_UNKNOWN"):
+            code = "ALLERGEN_VIOLATION"
+        raise CommerceError(code, policy.message, status_code=400, details=policy.details)
 
     existing = db.scalar(select(CartItem).where(CartItem.user_id == user.id, CartItem.dish_id == dish.id))
     if existing:
         existing.quantity += quantity
     else:
         db.add(CartItem(user_id=user.id, dish_id=dish.id, quantity=quantity))
+    _bump_cart_version(db, user)
     db.commit()
     return view_cart(db, user)
 
@@ -351,6 +380,7 @@ def update_cart_item(db: Session, user: User, dish_id: str, quantity: int) -> Ca
 
     if quantity <= 0:
         db.delete(existing)
+        _bump_cart_version(db, user)
         db.commit()
         return view_cart(db, user)
 
@@ -359,21 +389,30 @@ def update_cart_item(db: Session, user: User, dish_id: str, quantity: int) -> Ca
 
     dish = db.scalar(select(Dish).options(joinedload(Dish.restaurant)).where(Dish.id == norm_id))
     if dish:
-        try:
-            validate_dish_for_user(user, dish, dish.restaurant)
-        except GuardrailViolationError as exc:
-            raise CommerceError(exc.code, exc.message, status_code=400, details=exc.details) from exc
+        policy = SafetyPolicyEngine.evaluate_dish_operation(
+            db, user, "update_cart", dish, dish.restaurant, quantity=quantity
+        )
+        if not policy.allowed:
+            code = policy.reason_codes[0] if policy.reason_codes else "SAFETY_BLOCKED"
+            if code == "DIET_CONFLICT":
+                code = "DIET_VIOLATION"
+            elif code in ("ALLERGEN_CONFLICT", "ALLERGEN_UNKNOWN"):
+                code = "ALLERGEN_VIOLATION"
+            raise CommerceError(code, policy.message, status_code=400, details=policy.details)
 
     existing.quantity = quantity
+    _bump_cart_version(db, user)
     db.commit()
     return view_cart(db, user)
 
 
 def clear_cart(db: Session, user: User) -> CartOut:
     rows = db.scalars(select(CartItem).where(CartItem.user_id == user.id)).all()
-    for row in rows:
-        db.delete(row)
-    db.commit()
+    if rows:
+        for row in rows:
+            db.delete(row)
+        _bump_cart_version(db, user)
+        db.commit()
     return view_cart(db, user)
 
 
@@ -412,11 +451,21 @@ def preview_order(db: Session, user: User) -> OrderPreviewOut:
     conf_id = f"conf_{secrets.token_urlsafe(16)}"
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.confirmation_ttl_minutes)
     high_value = cart.total_amount > settings.high_value_threshold_inr
+    max_qty = max((i.quantity for i in cart.items), default=1)
+    risk = OrderRiskEngine.assess_checkout_risk(
+        db,
+        user,
+        total_amount=cart.total_amount,
+        item_count=cart.item_count,
+        max_item_qty=max_qty,
+    )
 
     record = OrderConfirmation(
         id=conf_id,
         user_id=user.id,
         cart_hash=cart_hash,
+        cart_version=cart.cart_version,
+        subtotal=cart.subtotal,
         total_amount=cart.total_amount,
         requires_high_value_confirm=high_value,
         eta_minutes=cart.eta_minutes,
@@ -424,6 +473,16 @@ def preview_order(db: Session, user: User) -> OrderPreviewOut:
         expires_at=expires_at,
     )
     db.add(record)
+    record_safety_audit(
+        db,
+        user_id=user.id,
+        action="preview",
+        requested_item=conf_id,
+        decision="REQUIRE_USER_CONFIRMATION",
+        reason_codes=risk.signals or ["PREVIEW_READY"],
+        cart_version=cart.cart_version,
+        details={"total_amount": cart.total_amount, "risk": risk.to_dict()},
+    )
     db.commit()
 
     msg = (
@@ -444,6 +503,8 @@ def preview_order(db: Session, user: User) -> OrderPreviewOut:
         city=user.city,
         requires_high_value_confirm=high_value,
         high_value_threshold=settings.high_value_threshold_inr,
+        cart_version=cart.cart_version,
+        risk_assessment=risk.to_dict(),
         message=msg,
     )
 
@@ -505,13 +566,53 @@ def place_order(
             raise CommerceError(exc.code, exc.message, status_code=400, details=exc.details) from exc
 
     cart = view_cart(db, user)
-    if _compute_cart_hash(cart, user) != conf.cart_hash:
+    if getattr(conf, "cart_version", None) not in (None, cart.cart_version) or _compute_cart_hash(cart, user) != conf.cart_hash:
+        user.failed_checkout_attempts = (getattr(user, "failed_checkout_attempts", 0) or 0) + 1
+        record_safety_audit(
+            db,
+            user_id=user.id,
+            action="checkout",
+            requested_item=conf.id,
+            decision="BLOCK",
+            reason_codes=["STALE_CONFIRMATION"],
+            cart_version=cart.cart_version,
+            commit=True,
+        )
         raise CommerceError(
             "STALE_CONFIRMATION",
             "Cart contents changed after preview_order. Call preview_order again.",
         )
 
+    if conf.total_amount != cart.total_amount:
+        user.failed_checkout_attempts = (getattr(user, "failed_checkout_attempts", 0) or 0) + 1
+        record_safety_audit(
+            db,
+            user_id=user.id,
+            action="checkout",
+            requested_item=conf.id,
+            decision="BLOCK",
+            reason_codes=["PRICE_CHANGED_AFTER_PREVIEW"],
+            cart_version=cart.cart_version,
+            details={"preview_total": conf.total_amount, "current_total": cart.total_amount},
+            commit=True,
+        )
+        raise CommerceError(
+            "PRICE_CHANGED_AFTER_PREVIEW",
+            f"Your estimated total changed from ₹{conf.total_amount} to ₹{cart.total_amount}. Please review the updated order.",
+        )
+
     if conf.requires_high_value_confirm and not confirm_high_value:
+        user.failed_checkout_attempts = (getattr(user, "failed_checkout_attempts", 0) or 0) + 1
+        record_safety_audit(
+            db,
+            user_id=user.id,
+            action="checkout",
+            requested_item=conf.id,
+            decision="REQUIRE_USER_CONFIRMATION",
+            reason_codes=["HIGH_VALUE_CONFIRMATION_REQUIRED"],
+            cart_version=cart.cart_version,
+            commit=True,
+        )
         raise CommerceError(
             "HIGH_VALUE_CONFIRMATION_REQUIRED",
             f"Order total ₹{conf.total_amount} exceeds ₹{settings.high_value_threshold_inr}. "
@@ -553,6 +654,18 @@ def place_order(
 
     event = OrderEvent(order_id=order.id, status="PLACED", note=STATUS_NOTES["PLACED"])
     db.add(event)
+
+    user.failed_checkout_attempts = 0
+    record_safety_audit(
+        db,
+        user_id=user.id,
+        action="checkout",
+        requested_item=order.id,
+        decision="ALLOW",
+        reason_codes=["CHECKOUT_VERIFIED"],
+        cart_version=cart.cart_version,
+        order_id=order.id,
+    )
 
     for row in rows:
         db.delete(row)
