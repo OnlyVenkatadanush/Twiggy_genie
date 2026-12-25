@@ -87,15 +87,30 @@ def test_phase5_group_genie_2_profiles_auth_safety_report_and_voting(client):
     )
     assert ok_add.status_code == 200
 
-    # Group safety report & budget optimizer & voting
-    report = client.get(f"/api/group-orders/{code}/safety-report").json()
+    # Unauthenticated safety report rejected (privacy protection)
+    unauth_report = client.get(f"/api/group-orders/{code}/safety-report")
+    assert unauth_report.status_code == 401
+
+    # Host gets full safety report; participant sees only their own row
+    report = client.get(f"/api/group-orders/{code}/safety-report", headers=h_headers).json()
     assert report["all_passed"] is True
+    assert len(report["participants"]) == 2
     assert "cross-contact" in report["cross_contact_warning"].lower()
+
+    p_report = client.get(
+        f"/api/group-orders/{code}/safety-report",
+        headers={"X-Group-Invite-Token": invite_token},
+    ).json()
+    assert len(p_report["participants"]) == 1
+    assert p_report["participants"][0]["participant"] == "Asha"
 
     opt = client.post(f"/api/group-orders/{code}/optimize", json={"num_people": 4, "max_budget": 1500}).json()
     assert opt["feasible"] is True
 
-    vote = client.post(f"/api/group-orders/{code}/vote", json={"participant_id": p_id, "restaurant_id": "R001"}).json()
+    vote = client.post(
+        f"/api/group-orders/{code}/vote",
+        json={"restaurant_id": "R001", "invite_token": invite_token},
+    ).json()
     assert vote["tally"]["R001"] == 1
 
 

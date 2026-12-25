@@ -94,6 +94,7 @@ class Dish(Base):
     jain_friendly: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     spice_level: Mapped[int] = mapped_column(Integer, default=2, index=True)
     allergens: Mapped[list[str]] = mapped_column(JSON, default=list)
+    allergen_data_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     price: Mapped[int] = mapped_column(Integer, index=True)
     prep_minutes: Mapped[int] = mapped_column(Integer, default=15)
     rating: Mapped[float] = mapped_column(Float, default=4.0)

@@ -114,10 +114,10 @@ def _resolve_participant(
     db: Session,
     group: GroupOrder,
     *,
-    participant_id: str | None = None,
     invite_token: str | None = None,
-    participant_name: str | None = None,
-) -> GroupParticipant | None:
+    host_user: User | None = None,
+) -> GroupParticipant:
+    """Authenticate group participant strictly via expiring invite_token or authenticated host."""
     if invite_token:
         p = db.scalar(
             select(GroupParticipant).where(
@@ -136,25 +136,23 @@ def _resolve_participant(
                 raise CommerceError("EXPIRED_GROUP_TOKEN", "Group invitation token has expired.", status_code=401)
         return p
 
-    if participant_id:
+    if host_user is not None and host_user.id == group.host_user_id:
         p = db.scalar(
             select(GroupParticipant).where(
-                GroupParticipant.id == participant_id,
                 GroupParticipant.group_order_id == group.id,
+                GroupParticipant.user_id == host_user.id,
+                GroupParticipant.role == "host",
                 GroupParticipant.removed.is_(False),
             )
         )
-        return p
+        if p is not None:
+            return p
 
-    if participant_name:
-        return db.scalar(
-            select(GroupParticipant).where(
-                GroupParticipant.group_order_id == group.id,
-                GroupParticipant.name.ilike(participant_name.strip()),
-                GroupParticipant.removed.is_(False),
-            )
-        )
-    return None
+    raise CommerceError(
+        "GROUP_AUTH_REQUIRED",
+        "A valid group invitation token (join first) or host authentication is required.",
+        status_code=401,
+    )
 
 
 def remove_participant(db: Session, host: User, share_code: str, participant_id: str) -> dict[str, Any]:
@@ -235,25 +233,23 @@ def add_item_to_group_order(
     dish_id: str,
     quantity: int = 1,
     *,
-    participant_id: str | None = None,
     invite_token: str | None = None,
+    host_user: User | None = None,
 ) -> GroupOrderOut:
-    _check_rate_limit(db, f"add:{share_code.upper()}:{participant_name.lower()}")
+    _check_rate_limit(db, f"add:{share_code.upper()}")
     group = db.scalar(select(GroupOrder).where(GroupOrder.share_code == share_code.strip().upper()))
     if group is None:
         raise CommerceError("GROUP_ORDER_NOT_FOUND", f"Group order {share_code} not found.", status_code=404)
     if group.status != "OPEN":
         raise CommerceError("GROUP_ORDER_LOCKED", "This group order is no longer accepting items.")
 
+    participant = _resolve_participant(db, group, invite_token=invite_token, host_user=host_user)
+
     dish = db.scalar(select(Dish).options(joinedload(Dish.restaurant)).where(Dish.id == dish_id.strip().upper()))
     if dish is None:
         raise CommerceError("DISH_NOT_FOUND", f"Dish {dish_id} not found.", status_code=404)
     if not dish.restaurant.is_open:
         raise CommerceError("RESTAURANT_CLOSED", f"{dish.restaurant.name} is currently closed.")
-
-    participant = _resolve_participant(
-        db, group, participant_id=participant_id, invite_token=invite_token, participant_name=participant_name
-    )
 
     host = db.get(User, group.host_user_id)
     if host is not None:
@@ -266,27 +262,26 @@ def add_item_to_group_order(
             raise CommerceError(code, host_policy.message, status_code=400, details=host_policy.details)
 
     # 2. Participant individual dietary & allergen policy check
-    if participant is not None:
-        p_diet_ok, p_diet_reason = check_diet_allowed(participant.diet, dish)
-        if not p_diet_ok:
-            raise CommerceError(
-                "PARTICIPANT_DIET_VIOLATION",
-                f"Blocked for {participant.name} ({participant.diet}): {p_diet_reason}.",
-                status_code=400,
-            )
-        p_all_ok, p_matched = check_allergens_allowed(participant.allergens, dish)
-        if not p_all_ok:
-            raise CommerceError(
-                "PARTICIPANT_ALLERGEN_VIOLATION",
-                f"Blocked for {participant.name}: dish contains {', '.join(p_matched)}.",
-                status_code=400,
-            )
+    p_diet_ok, p_diet_reason = check_diet_allowed(participant.diet, dish)
+    if not p_diet_ok:
+        raise CommerceError(
+            "PARTICIPANT_DIET_VIOLATION",
+            f"Blocked for {participant.name} ({participant.diet}): {p_diet_reason}.",
+            status_code=400,
+        )
+    p_all_ok, p_matched = check_allergens_allowed(participant.allergens, dish)
+    if not p_all_ok:
+        raise CommerceError(
+            "PARTICIPANT_ALLERGEN_VIOLATION",
+            f"Blocked for {participant.name}: dish contains {', '.join(p_matched)}.",
+            status_code=400,
+        )
 
     db.add(
         GroupOrderItem(
             group_order_id=group.id,
-            participant_id=participant.id if participant else None,
-            participant_name=(participant.name if participant else participant_name).strip()[:80],
+            participant_id=participant.id,
+            participant_name=participant.name[:80],
             dish_id=dish.id,
             quantity=quantity,
             approved=True,
@@ -296,7 +291,13 @@ def add_item_to_group_order(
     return get_group_order(db, group.share_code)
 
 
-def get_group_safety_report(db: Session, share_code: str) -> dict[str, Any]:
+def get_group_safety_report(
+    db: Session,
+    share_code: str,
+    *,
+    host_user: User | None = None,
+    invite_token: str | None = None,
+) -> dict[str, Any]:
     group = db.scalar(
         select(GroupOrder)
         .options(
@@ -308,9 +309,15 @@ def get_group_safety_report(db: Session, share_code: str) -> dict[str, Any]:
     if group is None:
         raise CommerceError("GROUP_ORDER_NOT_FOUND", f"Group order {share_code} not found.", status_code=404)
 
+    is_host = host_user is not None and host_user.id == group.host_user_id
+    caller_participant: GroupParticipant | None = None
+    if not is_host:
+        caller_participant = _resolve_participant(db, group, invite_token=invite_token, host_user=host_user)
+
     host = db.get(User, group.host_user_id)
     participants = [p for p in group.participants if not p.removed]
     report_rows: list[dict[str, Any]] = []
+    all_passed = True
 
     for p in participants:
         p_items = [i for i in group.items if i.participant_id == p.id or i.participant_name.lower() == p.name.lower()]
@@ -323,25 +330,30 @@ def get_group_safety_report(db: Session, share_code: str) -> dict[str, Any]:
                 allergen_ok = False
             if host and not check_allergens_allowed(host.allergens, item.dish)[0]:
                 allergen_ok = False
-        report_rows.append(
-            {
-                "participant_id": p.id,
-                "participant": p.name,
-                "role": p.role,
-                "diet": p.diet,
-                "allergens": list(p.allergens or []),
-                "items_count": sum(i.quantity for i in p_items),
-                "diet_check": "PASSED" if diet_ok else "FAILED",
-                "allergen_check": "PASSED" if allergen_ok else "FAILED",
-                "cross_contact_status": "UNKNOWN",
-                "approved": p.approved,
-            }
-        )
+        if not (diet_ok and allergen_ok):
+            all_passed = False
+
+        # Privacy: host sees all rows; authenticated participant sees only their own dietary/allergen row
+        if is_host or (caller_participant is not None and caller_participant.id == p.id):
+            report_rows.append(
+                {
+                    "participant_id": p.id,
+                    "participant": p.name,
+                    "role": p.role,
+                    "diet": p.diet,
+                    "allergens": list(p.allergens or []),
+                    "items_count": sum(i.quantity for i in p_items),
+                    "diet_check": "PASSED" if diet_ok else "FAILED",
+                    "allergen_check": "PASSED" if allergen_ok else "FAILED",
+                    "cross_contact_status": "UNKNOWN",
+                    "approved": p.approved,
+                }
+            )
 
     return {
         "share_code": group.share_code,
         "title": group.title,
-        "all_passed": all(r["diet_check"] == "PASSED" and r["allergen_check"] == "PASSED" for r in report_rows),
+        "all_passed": all_passed,
         "cross_contact_warning": CROSS_CONTACT_WARNING,
         "participants": report_rows,
     }
@@ -364,10 +376,11 @@ def optimize_group_budget(
 
     host = db.get(User, group.host_user_id)
     participants = [p for p in group.participants if not p.removed]
-    # Combined group allergens = union of host + all participant allergens for safe shared optimization
     combined_allergens: set[str] = set(normalize_allergens(host.allergens if host else []))
+    required_diets: set[str] = {normalize_diet(host.diet)} if host else set()
     for p in participants:
         combined_allergens.update(normalize_allergens(p.allergens))
+        required_diets.add(normalize_diet(p.diet))
 
     rests = list(
         db.scalars(
@@ -383,7 +396,7 @@ def optimize_group_budget(
         safe_dishes = [
             d for d in rest.dishes
             if check_allergens_allowed(combined_allergens, d)[0]
-            and (host is None or check_diet_allowed(host.diet, d)[0])
+            and all(check_diet_allowed(req_diet, d)[0] for req_diet in required_diets)
         ]
         if not safe_dishes:
             continue
@@ -416,10 +429,18 @@ def optimize_group_budget(
     }
 
 
-def vote_restaurant(db: Session, share_code: str, participant_id: str, restaurant_id: str) -> dict[str, Any]:
+def vote_restaurant(
+    db: Session,
+    share_code: str,
+    restaurant_id: str,
+    *,
+    invite_token: str | None = None,
+    host_user: User | None = None,
+) -> dict[str, Any]:
     group = db.scalar(select(GroupOrder).where(GroupOrder.share_code == share_code.strip().upper()))
     if group is None:
         raise CommerceError("GROUP_ORDER_NOT_FOUND", f"Group order {share_code} not found.", status_code=404)
+    participant = _resolve_participant(db, group, invite_token=invite_token, host_user=host_user)
     rest = db.get(Restaurant, restaurant_id.strip().upper())
     if rest is None:
         raise CommerceError("RESTAURANT_NOT_FOUND", f"Restaurant {restaurant_id} not found.", status_code=404)
@@ -427,12 +448,12 @@ def vote_restaurant(db: Session, share_code: str, participant_id: str, restauran
     existing = db.scalar(
         select(GroupVote).where(
             GroupVote.group_order_id == group.id,
-            GroupVote.participant_id == participant_id,
+            GroupVote.participant_id == participant.id,
             GroupVote.restaurant_id == rest.id,
         )
     )
     if existing is None:
-        db.add(GroupVote(group_order_id=group.id, participant_id=participant_id, restaurant_id=rest.id))
+        db.add(GroupVote(group_order_id=group.id, participant_id=participant.id, restaurant_id=rest.id))
         db.commit()
 
     votes = db.scalars(select(GroupVote).where(GroupVote.group_order_id == group.id)).all()
@@ -442,18 +463,18 @@ def vote_restaurant(db: Session, share_code: str, participant_id: str, restauran
     return {"share_code": group.share_code, "tally": dict(tally)}
 
 
-def approve_participant_items(db: Session, share_code: str, participant_id: str, approved: bool = True) -> dict[str, Any]:
+def approve_participant_items(
+    db: Session,
+    share_code: str,
+    approved: bool = True,
+    *,
+    invite_token: str | None = None,
+    host_user: User | None = None,
+) -> dict[str, Any]:
     group = db.scalar(select(GroupOrder).where(GroupOrder.share_code == share_code.strip().upper()))
     if group is None:
         raise CommerceError("GROUP_ORDER_NOT_FOUND", f"Group order {share_code} not found.", status_code=404)
-    p = db.scalar(
-        select(GroupParticipant).where(
-            GroupParticipant.id == participant_id,
-            GroupParticipant.group_order_id == group.id,
-        )
-    )
-    if p is None:
-        raise CommerceError("PARTICIPANT_NOT_FOUND", "Participant not found.", status_code=404)
+    p = _resolve_participant(db, group, invite_token=invite_token, host_user=host_user)
     p.approved = approved
     for item in db.scalars(
         select(GroupOrderItem).where(

@@ -1,6 +1,7 @@
 """Group orders router (Bonus feature: friends add items from a shared link)."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -13,11 +14,21 @@ from app.schemas import (
     OrderOut,
     OrderPreviewOut,
 )
-from app.security import get_current_user
+from app.security import get_current_user, resolve_user_by_token
 from app.services import commerce, group_orders
 from app.services.commerce import CommerceError
 
 router = APIRouter(prefix="/api/group-orders", tags=["group-orders"])
+_optional_bearer = HTTPBearer(auto_error=False)
+
+
+def _get_optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+    db: Session = Depends(get_db),
+) -> User | None:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        return None
+    return resolve_user_by_token(db, credentials.credentials)
 
 
 def _raise(exc: CommerceError):
@@ -58,9 +69,10 @@ def group_dish_search(
 def add_group_item(
     share_code: str,
     body: GroupOrderItemAddRequest,
+    host_user: User | None = Depends(_get_optional_user),
     db: Session = Depends(get_db),
 ) -> GroupOrderOut:
-    """Public share-link endpoint allowing friends to add dishes to the group cart."""
+    """Add a dish to a group cart; requires a valid participant invite_token or host auth."""
     try:
         return group_orders.add_item_to_group_order(
             db,
@@ -68,8 +80,8 @@ def add_group_item(
             body.participant_name,
             body.dish_id,
             body.quantity,
-            participant_id=body.participant_id,
             invite_token=body.invite_token,
+            host_user=host_user,
         )
     except CommerceError as exc:
         _raise(exc)
@@ -105,9 +117,20 @@ def remove_group_participant(
 
 
 @router.get("/{share_code}/safety-report")
-def group_safety_report(share_code: str, db: Session = Depends(get_db)) -> dict:
+def group_safety_report(
+    share_code: str,
+    x_group_invite_token: str | None = Header(default=None),
+    invite_token: str | None = None,
+    host_user: User | None = Depends(_get_optional_user),
+    db: Session = Depends(get_db),
+) -> dict:
     try:
-        return group_orders.get_group_safety_report(db, share_code)
+        return group_orders.get_group_safety_report(
+            db,
+            share_code,
+            host_user=host_user,
+            invite_token=x_group_invite_token or invite_token,
+        )
     except CommerceError as exc:
         _raise(exc)
 
@@ -128,27 +151,49 @@ def optimize_group(share_code: str, body: GroupOptimizeRequest, db: Session = De
 
 
 class GroupVoteRequest(BaseModel):
-    participant_id: str
     restaurant_id: str
+    invite_token: str | None = None
 
 
 @router.post("/{share_code}/vote")
-def vote_group_restaurant(share_code: str, body: GroupVoteRequest, db: Session = Depends(get_db)) -> dict:
+def vote_group_restaurant(
+    share_code: str,
+    body: GroupVoteRequest,
+    host_user: User | None = Depends(_get_optional_user),
+    db: Session = Depends(get_db),
+) -> dict:
     try:
-        return group_orders.vote_restaurant(db, share_code, body.participant_id, body.restaurant_id)
+        return group_orders.vote_restaurant(
+            db,
+            share_code,
+            body.restaurant_id,
+            invite_token=body.invite_token,
+            host_user=host_user,
+        )
     except CommerceError as exc:
         _raise(exc)
 
 
 class GroupApproveRequest(BaseModel):
-    participant_id: str
     approved: bool = True
+    invite_token: str | None = None
 
 
 @router.post("/{share_code}/approve")
-def approve_group_participant(share_code: str, body: GroupApproveRequest, db: Session = Depends(get_db)) -> dict:
+def approve_group_participant(
+    share_code: str,
+    body: GroupApproveRequest,
+    host_user: User | None = Depends(_get_optional_user),
+    db: Session = Depends(get_db),
+) -> dict:
     try:
-        return group_orders.approve_participant_items(db, share_code, body.participant_id, body.approved)
+        return group_orders.approve_participant_items(
+            db,
+            share_code,
+            body.approved,
+            invite_token=body.invite_token,
+            host_user=host_user,
+        )
     except CommerceError as exc:
         _raise(exc)
 

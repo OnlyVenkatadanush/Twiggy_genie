@@ -16,6 +16,15 @@
 | **Group Genie 2.0 Participant Profiles** | Host-only rules don't protect individual participants' diets/allergies | `GroupParticipant` + expiring invite tokens + per-participant & host checks | Single shared anonymous cart | In-memory rate limiter resets on process restart | `test_invariant_3_group_order_enforces_individual_participant_restrictions` |
 | **Independent DB-Scored Eval Lab** | Agent self-reporting can mask wrong dishes or unplaced orders | Evaluates `CartItem`, `Order`, `OrderConfirmation`, and `SafetyAuditLog` directly | Text-only LLM judge | Deterministic mode tested locally; live LLM depends on provider quota | `evals/eval_lab.py`, `evals/run_independent_benchmark.py` |
 
+### Honest Feature Capabilities (Accurate Descriptions)
+- **Auth Tokens**: Opaque random bearer tokens (`twg_...`) stored as SHA-256 hashes in `api_tokens` (enables instant server-side revocation; not JWTs).
+- **Chat SSE (`/api/chat/stream`)**: Executes the turn in a thread-safe worker session and streams tool traces followed by progressive response rendering.
+- **Order Tracking SSE (`/api/orders/stream`)**: Real-time `OrderEvent` streaming via in-process `EventBroker` with a 3-second PostgreSQL/SQLite fallback poll for multi-worker safety.
+- **Menu Image Matching (`/api/menu/match-image`)**: Matches already-extracted menu text against the verified Twiggy dish catalogue (no built-in OCR).
+- **Proactive Notifications (`/api/notifications/proactive`)**: Opt-in generated recommendation/order-status feed (not external push notifications).
+- **Allergen Provenance**: `Dish.allergen_data_verified` distinguishes `VERIFIED_ABSENT` from `UNKNOWN`; unverified dishes are blocked for users with declared allergies (`ALLERGEN_UNKNOWN`), and `CROSS_CONTACT_WARNING` is always surfaced.
+- **Database Migrations**: Managed via Alembic (`backend/alembic/`) with PostgreSQL-compatible schema definitions.
+
 ---
 
 ## 2. Walkthrough Q&A & Evidence Map

@@ -9,17 +9,17 @@ from app.config import DEFAULT_DEV_JWT_SECRET, DEFAULT_DATA_DIR, Settings
 
 
 def test_production_rejects_default_or_short_jwt_secret():
-    s_default = Settings(app_env="production", jwt_secret=DEFAULT_DEV_JWT_SECRET)
-    with pytest.raises(ValueError, match="JWT_SECRET"):
+    s_default = Settings(app_env="production", app_secret=DEFAULT_DEV_JWT_SECRET)
+    with pytest.raises(ValueError, match="APP_SECRET"):
         s_default.validate_runtime_security()
 
-    s_short = Settings(app_env="production", jwt_secret="too-short")
-    with pytest.raises(ValueError, match="JWT_SECRET"):
+    s_short = Settings(app_env="production", app_secret="too-short")
+    with pytest.raises(ValueError, match="APP_SECRET"):
         s_short.validate_runtime_security()
 
     s_valid = Settings(
         app_env="production",
-        jwt_secret="a-very-strong-production-secret-key-at-least-32-chars",
+        app_secret="a-very-strong-production-secret-key-at-least-32-chars",
     )
     s_valid.validate_runtime_security()
 

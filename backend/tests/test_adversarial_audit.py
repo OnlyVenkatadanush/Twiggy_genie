@@ -130,7 +130,10 @@ def test_invariant_3_group_order_enforces_individual_participant_restrictions(cl
     )
     assert ok_jain.status_code == 200
 
-    report = client.get(f"/api/group-orders/{code}/safety-report").json()
+    # Public unauthenticated safety report must be rejected
+    assert client.get(f"/api/group-orders/{code}/safety-report").status_code == 401
+
+    report = client.get(f"/api/group-orders/{code}/safety-report", headers=h_headers).json()
     assert report["all_passed"] is True
 
 
@@ -185,3 +188,47 @@ async def test_invariant_4_mcp_independent_auth_tools_and_expired_confirmation(l
                 raw_err = exp_call.content[0].text
                 err_payload = json.loads(raw_err[raw_err.index("{"):])
                 assert err_payload["code"] == "CONFIRMATION_EXPIRED"
+
+
+def test_invariant_5_unverified_allergen_blocked_and_eta_drift_blocked(client):
+    """Unverified empty allergen list is UNKNOWN and blocked; ETA drift invalidates preview."""
+    from app.models import Restaurant
+    from app.services.safety import SafetyPolicyEngine, assess_allergen_transparency
+
+    unverified_dish = Dish(
+        id="D-UNVER",
+        restaurant_id="R001",
+        name="Unverified Soup",
+        veg_type="veg",
+        jain_friendly=True,
+        spice_level=1,
+        allergens=[],
+        allergen_data_verified=False,
+        price=150,
+        prep_minutes=10,
+        rating=4.0,
+    )
+    assess = assess_allergen_transparency(["peanut"], unverified_dish)
+    assert assess.status == "UNKNOWN"
+
+    user = User(id="u-all", email="all@test.com", password_hash="x", diet="veg", allergens=["peanut"], budget=500)
+    rest = Restaurant(id="R001", name="Test", city="Bengaluru", cuisine="Indian", lat=12.97, lng=77.59, rating=4.5, is_open=True)
+    decision = SafetyPolicyEngine.evaluate_dish_operation(None, user, "add_to_cart", unverified_dish, rest, audit=False)
+    assert decision.allowed is False
+    assert "ALLERGEN_UNKNOWN" in decision.reason_codes
+
+    # ETA drift check at checkout
+    tok = client.post("/api/eval/token", json={"diet": "veg", "allergens": [], "city": "Bengaluru", "budget": 1000}).json()["token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    client.post("/api/cart/items", headers=h, json={"dish_id": "D0001", "quantity": 1})
+    prev = client.post("/api/orders/preview", headers=h).json()
+    conf_id = prev["confirmation_id"]
+
+    with SessionLocal() as db:
+        rec = db.get(OrderConfirmation, conf_id)
+        rec.eta_minutes = rec.eta_minutes + 15
+        db.commit()
+
+    drift_res = client.post("/api/orders", headers=h, json={"confirmation_id": conf_id})
+    assert drift_res.status_code == 400
+    assert drift_res.json()["detail"]["code"] == "ETA_CHANGED_AFTER_PREVIEW"

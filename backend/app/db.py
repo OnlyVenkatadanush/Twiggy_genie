@@ -50,22 +50,25 @@ def _apply_column_migrations() -> None:
         "users": [
             ("cart_version", "INTEGER DEFAULT 1"),
             ("failed_checkout_attempts", "INTEGER DEFAULT 0"),
-            ("proactive_opt_in", "BOOLEAN DEFAULT 0"),
+            ("proactive_opt_in", "BOOLEAN DEFAULT FALSE"),
+        ],
+        "dishes": [
+            ("allergen_data_verified", "BOOLEAN DEFAULT FALSE"),
         ],
         "order_confirmations": [
             ("cart_version", "INTEGER DEFAULT 1"),
             ("subtotal", "INTEGER DEFAULT 0"),
         ],
         "chat_sessions": [
-            ("constraint_ledger", "JSON DEFAULT '{}'"),
-            ("conversation_state", "JSON DEFAULT '{}'"),
+            ("constraint_ledger", "JSON"),
+            ("conversation_state", "JSON"),
         ],
         "group_orders": [
             ("budget_limit", "INTEGER"),
         ],
         "group_order_items": [
             ("participant_id", "VARCHAR(36)"),
-            ("approved", "BOOLEAN DEFAULT 1"),
+            ("approved", "BOOLEAN DEFAULT TRUE"),
         ],
     }
     with engine.begin() as conn:

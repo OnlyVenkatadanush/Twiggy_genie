@@ -57,6 +57,7 @@ def seed_database(db: Session, data_dir: str | None = None) -> tuple[int, int]:
                     jain_friendly=bool(item.get("jain_friendly", False)),
                     spice_level=int(item.get("spice_level", 2)),
                     allergens=[str(a).strip().lower() for a in item.get("allergens", [])],
+                    allergen_data_verified=bool(item.get("allergen_data_verified", item.get("allergens") is not None)),
                     price=int(item["price"]),
                     prep_minutes=int(item.get("prep_minutes", 15)),
                     rating=float(item.get("rating", 4.0)),

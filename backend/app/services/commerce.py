@@ -601,6 +601,24 @@ def place_order(
             f"Your estimated total changed from ₹{conf.total_amount} to ₹{cart.total_amount}. Please review the updated order.",
         )
 
+    if conf.eta_minutes != cart.eta_minutes:
+        user.failed_checkout_attempts = (getattr(user, "failed_checkout_attempts", 0) or 0) + 1
+        record_safety_audit(
+            db,
+            user_id=user.id,
+            action="checkout",
+            requested_item=conf.id,
+            decision="BLOCK",
+            reason_codes=["ETA_CHANGED_AFTER_PREVIEW"],
+            cart_version=cart.cart_version,
+            details={"preview_eta": conf.eta_minutes, "current_eta": cart.eta_minutes},
+            commit=True,
+        )
+        raise CommerceError(
+            "ETA_CHANGED_AFTER_PREVIEW",
+            f"Estimated delivery time changed from {conf.eta_minutes} mins to {cart.eta_minutes} mins. Please preview again.",
+        )
+
     if conf.requires_high_value_confirm and not confirm_high_value:
         user.failed_checkout_attempts = (getattr(user, "failed_checkout_attempts", 0) or 0) + 1
         record_safety_audit(

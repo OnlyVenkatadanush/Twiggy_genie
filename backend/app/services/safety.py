@@ -37,10 +37,11 @@ class AllergenAssessment:
 
 
 def assess_allergen_transparency(user_allergens: Iterable[str] | None, dish: Dish) -> AllergenAssessment:
-    """Distinguish known present, explicitly absent in catalogue, and unknown cross-contact."""
+    """Distinguish known present, verified absent in catalogue, and unknown provenance/cross-contact."""
     u_list = normalize_allergens(user_allergens)
     raw_tags = dish.allergens
-    if raw_tags is None:
+    verified = bool(getattr(dish, "allergen_data_verified", False))
+    if raw_tags is None or (len(raw_tags) == 0 and not verified):
         return AllergenAssessment(
             status="UNKNOWN",
             user_allergens_checked=u_list,
@@ -59,9 +60,8 @@ def assess_allergen_transparency(user_allergens: Iterable[str] | None, dish: Dis
             warning=CROSS_CONTACT_WARNING,
         )
 
-    # Even when catalogue lists allergens=[] (or non-matching tags), cross-contact remains unknown
     return AllergenAssessment(
-        status="EXPLICITLY_ABSENT" if len(raw_tags) > 0 or not u_list else "EXPLICITLY_ABSENT",
+        status="VERIFIED_ABSENT" if verified else "UNKNOWN",
         user_allergens_checked=u_list,
         matched_allergens=[],
         cross_contact_status="CROSS_CONTACT_UNKNOWN",

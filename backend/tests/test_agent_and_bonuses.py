@@ -94,10 +94,17 @@ def test_simulator_lifecycle_and_group_order_bonus(client):
     assert grp.status_code == 200
     code = grp.json()["share_code"]
 
-    # Friend adds safe dish D0001 via share link (no auth needed)
+    # Friend joins with invite token and adds safe dish D0001
+    join_res = client.post(
+        f"/api/group-orders/{code}/join",
+        json={"name": "Riya", "diet": "veg", "allergens": []},
+    )
+    assert join_res.status_code == 200
+    riya_token = join_res.json()["invite_token"]
+
     add_friend = client.post(
         f"/api/group-orders/{code}/items",
-        json={"participant_name": "Riya", "dish_id": "D0001", "quantity": 1},
+        json={"participant_name": "Riya", "dish_id": "D0001", "quantity": 1, "invite_token": riya_token},
     )
     assert add_friend.status_code == 200
     assert add_friend.json()["total_amount"] == 343

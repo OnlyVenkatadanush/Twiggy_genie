@@ -30,12 +30,20 @@ def chat_sync(
 async def chat_stream(
     body: ChatRequest,
     user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
 ):
-    """Stream tool calls, reply tokens, cart updates, and order preview via SSE."""
-    response = await anyio.to_thread.run_sync(
-        lambda: handle_chat_turn(db, user, body.message, session_id=body.session_id)
-    )
+    """Stream tool calls, progressive response rendering, cart updates, and order preview via SSE."""
+    from app.db import SessionLocal
+
+    user_id = user.id
+
+    def _run_in_thread() -> ChatResponse:
+        with SessionLocal() as thread_db:
+            thread_user = thread_db.get(User, user_id)
+            if thread_user is None:
+                raise HTTPException(status_code=401, detail="User not found")
+            return handle_chat_turn(thread_db, thread_user, body.message, session_id=body.session_id)
+
+    response = await anyio.to_thread.run_sync(_run_in_thread)
 
     async def event_gen():
         yield {

@@ -233,11 +233,28 @@ export async function searchGroupDishes(
   );
 }
 
+export async function joinGroupOrder(
+  shareCode: string,
+  name: string,
+  diet = "veg",
+  allergens: string[] = []
+): Promise<{ participant_id: string; invite_token: string }> {
+  return apiFetch(
+    `/api/group-orders/${encodeURIComponent(shareCode)}/join`,
+    {
+      method: "POST",
+      body: JSON.stringify({ name, diet, allergens }),
+    },
+    null
+  );
+}
+
 export async function addGroupOrderItem(
   shareCode: string,
   participantName: string,
   dishId: string,
-  quantity = 1
+  quantity = 1,
+  inviteToken?: string
 ): Promise<GroupOrder> {
   return apiFetch(
     `/api/group-orders/${encodeURIComponent(shareCode)}/items`,
@@ -247,6 +264,7 @@ export async function addGroupOrderItem(
         participant_name: participantName,
         dish_id: dishId,
         quantity,
+        invite_token: inviteToken,
       }),
     },
     null

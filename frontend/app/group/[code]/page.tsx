@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Plus, RefreshCw, Search, Users } from "lucide-react";
-import { addGroupOrderItem, getGroupOrder, searchGroupDishes } from "@/lib/api";
+import { addGroupOrderItem, getGroupOrder, joinGroupOrder, searchGroupDishes } from "@/lib/api";
 import type { GroupOrder } from "@/lib/types";
 
 interface DishOption {
@@ -27,6 +27,7 @@ export default function GroupOrderSharePage() {
   const [dishOptions, setDishOptions] = useState<DishOption[]>([]);
   const [dishId, setDishId] = useState("D0001");
   const [qty, setQty] = useState(1);
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -69,7 +70,13 @@ export default function GroupOrderSharePage() {
     setBusy(true);
     setErr(null);
     try {
-      const updated = await addGroupOrderItem(shareCode, name, dishId, qty);
+      let tok = inviteToken;
+      if (!tok) {
+        const joined = await joinGroupOrder(shareCode, name);
+        tok = joined.invite_token;
+        setInviteToken(tok);
+      }
+      const updated = await addGroupOrderItem(shareCode, name, dishId, qty, tok);
       setGroup(updated);
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "Failed to add dish");
