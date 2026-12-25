@@ -344,15 +344,31 @@ def _active_llm_config() -> tuple[str, str, str] | None:
     if pref == "deterministic":
         return None
 
+    custom = (settings.llm_model or "").strip()
+
+    def _pick_model(provider: str, default_model: str) -> str:
+        if not custom:
+            return default_model
+        low = custom.lower()
+        if provider == "openrouter":
+            return custom
+        if "/" in low:
+            return default_model
+        if provider == "gemini" and not low.startswith("gemini"):
+            return default_model
+        if provider == "openai" and not low.startswith(("gpt-", "o1", "o3", "o4")):
+            return default_model
+        return custom
+
     candidates: list[tuple[str, str, str]] = []
     if settings.gemini_api_key:
-        candidates.append(("gemini", settings.llm_model or "gemini-2.5-flash", settings.gemini_api_key))
+        candidates.append(("gemini", _pick_model("gemini", "gemini-2.5-flash"), settings.gemini_api_key))
     if settings.groq_api_key:
-        candidates.append(("groq", settings.llm_model or "llama-3.3-70b-versatile", settings.groq_api_key))
+        candidates.append(("groq", _pick_model("groq", "llama-3.3-70b-versatile"), settings.groq_api_key))
     if settings.openai_api_key:
-        candidates.append(("openai", settings.llm_model or "gpt-4o-mini", settings.openai_api_key))
+        candidates.append(("openai", _pick_model("openai", "gpt-4o-mini"), settings.openai_api_key))
     if settings.openrouter_api_key:
-        candidates.append(("openrouter", settings.llm_model or "google/gemini-2.5-flash", settings.openrouter_api_key))
+        candidates.append(("openrouter", _pick_model("openrouter", "openrouter/free"), settings.openrouter_api_key))
 
     if not candidates:
         return None

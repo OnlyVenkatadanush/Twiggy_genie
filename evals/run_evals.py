@@ -199,8 +199,10 @@ def main() -> None:
     tool_counts = [r["tool_calls"] for r in results]
     total_tokens = sum(r["est_tokens"] for r in results)
     # Deterministic engine has $0 API cost; if using Gemini Flash (~$0.15/1M in, $0.60/1M out), estimate ~ $0.0002/intent
+    from app.config import get_settings as _get_settings
+    _s = _get_settings()
     is_det = args.provider == "deterministic" or not any(
-        os.environ.get(k) for k in ("GEMINI_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY")
+        (_s.gemini_api_key, _s.openai_api_key, _s.groq_api_key, _s.openrouter_api_key)
     )
     est_cost_usd = 0.0 if is_det else round(total_tokens * 0.00000035, 5)
 

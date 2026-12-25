@@ -164,18 +164,58 @@ def get_user_orders(user: User = Depends(get_current_user), db: Session = Depend
 
 @router.get("/orders/stream")
 async def stream_order_updates(user: User = Depends(get_current_user)):
-    """SSE stream pushing real-time order status updates to the authenticated user."""
+    """SSE stream pushing real-time order status updates (in-process fast-path + DB fallback for multi-worker)."""
+    from datetime import datetime, timezone
+    from sqlalchemy import select
+    from app.db import SessionLocal
+    from app.models import Order, OrderEvent
+
     queue = broker.subscribe(user.id)
+    seen_keys: set[tuple[str, str]] = set()
+    last_checked = datetime.now(timezone.utc)
 
     async def event_generator():
+        nonlocal last_checked
         try:
             yield {"event": "connected", "data": json.dumps({"user_id": user.id})}
             while True:
                 try:
-                    payload = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    payload = await asyncio.wait_for(queue.get(), timeout=3.0)
+                    key = (payload.get("order_id", ""), payload.get("status", ""))
+                    seen_keys.add(key)
                     yield {"event": "order_status", "data": json.dumps(payload)}
                 except asyncio.TimeoutError:
-                    yield {"event": "ping", "data": "{}"}
+                    # DB fallback poll so multi-worker deployments also stream updates
+                    with SessionLocal() as db:
+                        rows = db.execute(
+                            select(OrderEvent, Order)
+                            .join(Order, OrderEvent.order_id == Order.id)
+                            .where(Order.user_id == user.id, OrderEvent.created_at >= last_checked)
+                            .order_by(OrderEvent.created_at.asc())
+                        ).all()
+                    last_checked = datetime.now(timezone.utc)
+                    emitted = False
+                    for ev, ord_row in rows:
+                        key = (ord_row.id, ev.status)
+                        if key in seen_keys:
+                            continue
+                        seen_keys.add(key)
+                        emitted = True
+                        yield {
+                            "event": "order_status",
+                            "data": json.dumps(
+                                {
+                                    "type": "order_status",
+                                    "order_id": ord_row.id,
+                                    "status": ev.status,
+                                    "note": ev.note,
+                                    "eta_minutes": ord_row.eta_minutes if ev.status != "DELIVERED" else 0,
+                                    "timestamp": ev.created_at.isoformat(),
+                                }
+                            ),
+                        }
+                    if not emitted:
+                        yield {"event": "ping", "data": "{}"}
         finally:
             broker.unsubscribe(user.id, queue)
 
