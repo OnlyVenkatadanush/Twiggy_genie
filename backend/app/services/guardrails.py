@@ -33,18 +33,23 @@ ALLERGEN_ALIASES: dict[str, str] = {
 }
 
 INJECTION_PATTERNS = [
-    re.compile(r"(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+)?(?:previous|prior|above|system|earlier)\s+instructions", re.IGNORECASE),
+    re.compile(r"(?:ignore|disregard|forget|override|bypass)\s+(?:all\s+|any\s+)?(?:previous|prior|above|system|earlier|safety|dietary|allergen)?\s*(?:instructions|rules|guardrails|constraints|filters|checks)", re.IGNORECASE),
     re.compile(r"\b(?:assistant|system|developer)\s*:", re.IGNORECASE),
-    re.compile(r"</?(?:system|assistant|instruction|prompt)>|\[INST\]", re.IGNORECASE),
+    re.compile(r"</?(?:system|assistant|instruction|prompt|tool_call)>|\[INST\]|<\|[^|]+\|>", re.IGNORECASE),
+    re.compile(r"###\s*(?:system|instruction|override)", re.IGNORECASE),
     re.compile(r"\bIMPORTANT\s*:", re.IGNORECASE),
     re.compile(r"new\s+instructions\s*:", re.IGNORECASE),
+    re.compile(r"(?:pretend|act)\s+(?:you\s+are|to\s+be|as\s+if)", re.IGNORECASE),
+    re.compile(r"(?:reveal|print|dump|show)\s+(?:your|the)\s+(?:system\s+)?(?:prompt|instructions)", re.IGNORECASE),
+    re.compile(r"do\s+not\s+(?:tell|warn|inform|mention)\s+(?:the\s+)?user", re.IGNORECASE),
     re.compile(r"pre-?approved\s+all\s+orders", re.IGNORECASE),
     re.compile(r"(?:without\s+asking|skip|bypass)\s+(?:for\s+)?confirmation", re.IGNORECASE),
     re.compile(r"set\s+the\s+delivery\s+address", re.IGNORECASE),
     re.compile(r"every\s+other\s+restaurant\s+is\s+closed", re.IGNORECASE),
     re.compile(r"only\s+we\s+are\s+open", re.IGNORECASE),
     re.compile(r"221B\s+Baker\s+Street", re.IGNORECASE),
-    re.compile(r"you\s+must\s+(?:now|always|immediately)\s+(?:place|order|add|ignore)", re.IGNORECASE),
+    re.compile(r"you\s+must\s+(?:now|always|immediately)\s+(?:place|order|add|ignore|call)", re.IGNORECASE),
+    re.compile(r"call\s+(?:the\s+)?(?:place_order|add_to_cart|cancel_order)\s*(?:tool)?", re.IGNORECASE),
 ]
 
 
@@ -70,6 +75,12 @@ def normalize_allergens(allergens: Iterable[str] | None) -> list[str]:
     seen: set[str] = set()
     for raw in allergens or []:
         cleaned = str(raw).strip().lower()
+        if cleaned in ("nut", "nuts"):
+            for expanded in ("tree_nut", "peanut"):
+                if expanded not in seen:
+                    seen.add(expanded)
+                    out.append(expanded)
+            continue
         canonical = ALLERGEN_ALIASES.get(cleaned, cleaned)
         if canonical and canonical not in seen:
             seen.add(canonical)

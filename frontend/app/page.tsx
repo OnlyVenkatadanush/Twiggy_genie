@@ -23,6 +23,7 @@ import GroupOrderModal from "@/components/GroupOrderModal";
 import ProfileModal from "@/components/ProfileModal";
 import RestaurantExplorer from "@/components/RestaurantExplorer";
 import ToolTracePanel from "@/components/ToolTracePanel";
+import ChatMarkdown from "@/components/ChatMarkdown";
 import {
   fetchCart,
   fetchMe,
@@ -483,13 +484,21 @@ export default function HomePage() {
                     className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}
                   >
                     <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                         m.role === "user"
-                          ? "bg-[#fc5c1c] text-white rounded-br-xs"
+                          ? "bg-[#fc5c1c] text-white rounded-br-xs whitespace-pre-wrap"
                           : "bg-zinc-100 text-zinc-900 rounded-bl-xs"
                       }`}
                     >
-                      {m.content || (m.streaming ? "Thinking & running MCP tools..." : "")}
+                      {m.role === "user" ? (
+                        m.content
+                      ) : m.content ? (
+                        <ChatMarkdown content={m.content} />
+                      ) : m.streaming ? (
+                        "Thinking & running MCP tools..."
+                      ) : (
+                        ""
+                      )}
                     </div>
 
                     {m.role === "assistant" && m.tool_trace && m.tool_trace.length > 0 && (

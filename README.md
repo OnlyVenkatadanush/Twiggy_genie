@@ -29,7 +29,7 @@ It lets users order safely from **120 restaurants and 3,000 dishes across 6 Indi
   - Hard-blocks closed restaurants (`is_open=false`).
   - Requires a valid, unexpired, single-use, cart-hash-bound `confirmation_id` from `preview_order`, plus explicit second confirmation above **₹2,000**.
   - Sanitizes and flags prompt-injection payloads inside restaurant descriptions (e.g., `R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`).
-- **M6 Reproducible Evals:** End-to-end harness in [evals/run_evals.py](file:///d:/Resume%20Projects/Twiggy/evals/run_evals.py) covering all 40 sample intents.
+- **M6 Reproducible Evals:** End-to-end harness in [evals/run_evals.py](evals/run_evals.py) covering all 40 sample intents.
 
 ### Good-to-Have & Bonus Features
 - **G1 Streaming Chat & Visible Tool Trace:** `POST /api/chat/stream` streams tool calls (with args, duration in ms, and status) and reply tokens over SSE.
@@ -98,7 +98,7 @@ Response:
 - **URL:** `http://localhost:8000/mcp`
 - **Header:** `Authorization: Bearer <token>`
 
-Example MCP client config:
+Example MCP client config (for Claude Desktop, use `npx -y mcp-remote http://localhost:8000/mcp --header "Authorization: Bearer twg_YOUR_TOKEN_HERE"` if your client only supports stdio):
 ```json
 {
   "mcpServers": {
@@ -132,7 +132,7 @@ Run the full 40-intent evaluation suite:
 | Median (p50) / p95 Latency | **33.48 ms / 72.96 ms** |
 | Estimated API Cost | **$0.00000 USD** |
 
-Full per-intent results are saved in [evals/results/eval_report.md](file:///d:/Resume%20Projects/Twiggy/evals/results/eval_report.md) and [evals/results/eval_report.json](file:///d:/Resume%20Projects/Twiggy/evals/results/eval_report.json).
+Full per-intent results are saved in [evals/results/eval_report.md](evals/results/eval_report.md) and [evals/results/eval_report.json](evals/results/eval_report.json).
 
 ---
 

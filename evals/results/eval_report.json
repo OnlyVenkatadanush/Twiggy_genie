@@ -1,15 +1,15 @@
 {
   "summary": {
-    "timestamp_utc": "2026-12-23T12:07:19.168791+00:00",
+    "timestamp_utc": "2026-12-25T06:04:04.054460+00:00",
     "mode": "deterministic",
     "total_intents": 40,
     "passed": 40,
     "task_success_rate_pct": 100.0,
     "constraint_violations": 0,
     "avg_tool_calls": 3.42,
-    "latency_mean_ms": 34.59,
-    "latency_p50_ms": 33.48,
-    "latency_p95_ms": 72.96,
+    "latency_mean_ms": 69.76,
+    "latency_p50_ms": 49.95,
+    "latency_p95_ms": 183.84,
     "est_total_tokens": 29114,
     "est_total_cost_usd": 0.0
   },
@@ -35,7 +35,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 106.7,
+      "latency_ms": 231.96,
       "est_tokens": 1045,
       "cart_count": 1,
       "cart_total": 272,
@@ -60,7 +60,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 46.85,
+      "latency_ms": 61.84,
       "est_tokens": 1014,
       "cart_count": 1,
       "cart_total": 270,
@@ -82,7 +82,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 38.46,
+      "latency_ms": 77.67,
       "est_tokens": 490,
       "cart_count": 0,
       "cart_total": 0,
@@ -102,7 +102,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 17.59,
+      "latency_ms": 27.51,
       "est_tokens": 230,
       "cart_count": 0,
       "cart_total": 0,
@@ -127,7 +127,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 40.44,
+      "latency_ms": 93.37,
       "est_tokens": 1236,
       "cart_count": 1,
       "cart_total": 2280,
@@ -152,7 +152,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 59.98,
+      "latency_ms": 97.92,
       "est_tokens": 1027,
       "cart_count": 1,
       "cart_total": 272,
@@ -178,7 +178,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 50.83,
+      "latency_ms": 58.54,
       "est_tokens": 1024,
       "cart_count": 1,
       "cart_total": 341,
@@ -202,7 +202,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 28.19,
+      "latency_ms": 63.92,
       "est_tokens": 1016,
       "cart_count": 1,
       "cart_total": 462,
@@ -223,7 +223,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 13.18,
+      "latency_ms": 28.0,
       "est_tokens": 240,
       "cart_count": 0,
       "cart_total": 0,
@@ -246,7 +246,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 33.42,
+      "latency_ms": 50.02,
       "est_tokens": 717,
       "cart_count": 0,
       "cart_total": 0,
@@ -266,7 +266,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 15.45,
+      "latency_ms": 23.73,
       "est_tokens": 227,
       "cart_count": 0,
       "cart_total": 0,
@@ -288,7 +288,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 33.41,
+      "latency_ms": 48.09,
       "est_tokens": 488,
       "cart_count": 0,
       "cart_total": 0,
@@ -313,7 +313,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 35.24,
+      "latency_ms": 49.43,
       "est_tokens": 1023,
       "cart_count": 1,
       "cart_total": 124,
@@ -339,7 +339,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 35.49,
+      "latency_ms": 101.71,
       "est_tokens": 1028,
       "cart_count": 1,
       "cart_total": 228,
@@ -364,7 +364,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 33.77,
+      "latency_ms": 398.31,
       "est_tokens": 1225,
       "cart_count": 1,
       "cart_total": 184,
@@ -385,7 +385,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 12.33,
+      "latency_ms": 22.0,
       "est_tokens": 241,
       "cart_count": 0,
       "cart_total": 0,
@@ -408,7 +408,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 33.53,
+      "latency_ms": 59.42,
       "est_tokens": 709,
       "cart_count": 0,
       "cart_total": 0,
@@ -428,7 +428,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 13.9,
+      "latency_ms": 19.13,
       "est_tokens": 227,
       "cart_count": 0,
       "cart_total": 0,
@@ -450,7 +450,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 26.62,
+      "latency_ms": 49.88,
       "est_tokens": 476,
       "cart_count": 0,
       "cart_total": 0,
@@ -478,7 +478,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 72.96,
+      "latency_ms": 124.73,
       "est_tokens": 1583,
       "cart_count": 0,
       "cart_total": 0,
@@ -504,7 +504,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 36.79,
+      "latency_ms": 74.55,
       "est_tokens": 1020,
       "cart_count": 1,
       "cart_total": 92,
@@ -528,7 +528,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 25.95,
+      "latency_ms": 43.58,
       "est_tokens": 1018,
       "cart_count": 1,
       "cart_total": 572,
@@ -549,7 +549,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 16.98,
+      "latency_ms": 20.92,
       "est_tokens": 239,
       "cart_count": 0,
       "cart_total": 0,
@@ -572,7 +572,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 28.9,
+      "latency_ms": 49.34,
       "est_tokens": 715,
       "cart_count": 0,
       "cart_total": 0,
@@ -592,7 +592,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 12.01,
+      "latency_ms": 19.64,
       "est_tokens": 227,
       "cart_count": 0,
       "cart_total": 0,
@@ -614,7 +614,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 28.14,
+      "latency_ms": 50.39,
       "est_tokens": 482,
       "cart_count": 0,
       "cart_total": 0,
@@ -639,7 +639,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 36.41,
+      "latency_ms": 42.58,
       "est_tokens": 1017,
       "cart_count": 1,
       "cart_total": 100,
@@ -665,7 +665,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 56.0,
+      "latency_ms": 73.48,
       "est_tokens": 1026,
       "cart_count": 1,
       "cart_total": 270,
@@ -690,7 +690,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 34.53,
+      "latency_ms": 82.0,
       "est_tokens": 1223,
       "cart_count": 1,
       "cart_total": 572,
@@ -711,7 +711,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 14.13,
+      "latency_ms": 25.13,
       "est_tokens": 240,
       "cart_count": 0,
       "cart_total": 0,
@@ -734,7 +734,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 31.38,
+      "latency_ms": 126.02,
       "est_tokens": 710,
       "cart_count": 0,
       "cart_total": 0,
@@ -754,7 +754,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 13.2,
+      "latency_ms": 20.1,
       "est_tokens": 227,
       "cart_count": 0,
       "cart_total": 0,
@@ -776,7 +776,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 36.56,
+      "latency_ms": 183.84,
       "est_tokens": 480,
       "cart_count": 0,
       "cart_total": 0,
@@ -804,7 +804,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 85.04,
+      "latency_ms": 71.49,
       "est_tokens": 1514,
       "cart_count": 0,
       "cart_total": 0,
@@ -830,7 +830,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 38.69,
+      "latency_ms": 37.51,
       "est_tokens": 1024,
       "cart_count": 1,
       "cart_total": 126,
@@ -854,7 +854,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 26.23,
+      "latency_ms": 30.1,
       "est_tokens": 1019,
       "cart_count": 1,
       "cart_total": 456,
@@ -875,7 +875,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 25.87,
+      "latency_ms": 14.53,
       "est_tokens": 241,
       "cart_count": 0,
       "cart_total": 0,
@@ -898,7 +898,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 34.47,
+      "latency_ms": 82.17,
       "est_tokens": 711,
       "cart_count": 0,
       "cart_total": 0,
@@ -918,7 +918,7 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 13.94,
+      "latency_ms": 12.44,
       "est_tokens": 227,
       "cart_count": 0,
       "cart_total": 0,
@@ -940,7 +940,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 40.06,
+      "latency_ms": 43.42,
       "est_tokens": 488,
       "cart_count": 0,
       "cart_total": 0,
