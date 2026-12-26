@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     app_name: str = "Twiggy Genie API"
     app_env: str = "development"  # development | test | production
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'twiggy.db').as_posix()}"
+    db_schema: str = "twiggy"
     app_secret: str = Field(
         default=DEFAULT_DEV_APP_SECRET,
         validation_alias=AliasChoices("APP_SECRET", "JWT_SECRET", "app_secret", "jwt_secret"),

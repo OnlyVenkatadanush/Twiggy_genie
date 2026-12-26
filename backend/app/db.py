@@ -1,14 +1,10 @@
 """SQLAlchemy engine and session management (SQLite local, Postgres/Supabase ready)."""
 
 from collections.abc import Generator
-from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy import MetaData, create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
-
-
-class Base(DeclarativeBase):
-    pass
 
 
 def _normalize_database_url(database_url: str) -> str:
@@ -20,6 +16,14 @@ def _normalize_database_url(database_url: str) -> str:
     elif url.startswith("postgresql://"):
         url = "postgresql+psycopg2://" + url[len("postgresql://") :]
     return url
+
+
+def _resolve_db_schema(database_url: str, configured_schema: str | None) -> str | None:
+    norm = _normalize_database_url(database_url)
+    if norm.startswith("sqlite"):
+        return None
+    cleaned = (configured_schema or "").strip()
+    return cleaned or None
 
 
 def _build_engine(database_url: str):
@@ -47,6 +51,13 @@ def _build_engine(database_url: str):
 
 
 settings = get_settings()
+DB_SCHEMA = _resolve_db_schema(settings.database_url, settings.db_schema)
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(schema=DB_SCHEMA)
+
+
 engine = _build_engine(settings.database_url)
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False, class_=Session)
 
@@ -89,15 +100,19 @@ def _apply_column_migrations() -> None:
     }
     with engine.begin() as conn:
         for table, cols in migrations.items():
-            if not inspector.has_table(table):
+            if not inspector.has_table(table, schema=DB_SCHEMA):
                 continue
-            existing = {c["name"] for c in inspector.get_columns(table)}
+            existing = {c["name"] for c in inspector.get_columns(table, schema=DB_SCHEMA)}
+            qualified = f'"{DB_SCHEMA}"."{table}"' if DB_SCHEMA else f'"{table}"'
             for col_name, col_ddl in cols:
                 if col_name not in existing:
-                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_ddl}"))
+                    conn.execute(text(f"ALTER TABLE {qualified} ADD COLUMN {col_name} {col_ddl}"))
 
 
 def init_db() -> None:
     from app import models  # noqa: F401
+    if DB_SCHEMA:
+        with engine.begin() as conn:
+            conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{DB_SCHEMA}"'))
     Base.metadata.create_all(bind=engine)
     _apply_column_migrations()
