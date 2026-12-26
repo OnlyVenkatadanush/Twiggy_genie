@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Copy, Key, ShieldCheck, User, X } from "lucide-react";
-import { API_BASE, updateProfile } from "@/lib/api";
+import { Check, Copy, Key, Loader2, LocateFixed, MapPin, Plus, ShieldCheck, User, X } from "lucide-react";
+import { API_BASE, resolveLocation, updateProfile } from "@/lib/api";
 import type { DietType, UserProfile } from "@/lib/types";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
-const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
+const PRESET_ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
 
 interface Props {
   user: UserProfile;
@@ -20,10 +20,18 @@ export default function ProfileModal({ user, token, onClose, onUpdated }: Props)
   const [name, setName] = useState(user.name);
   const [city, setCity] = useState(user.city);
   const [address, setAddress] = useState(user.address);
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>({
+    lat: user.lat,
+    lng: user.lng,
+  });
   const [diet, setDiet] = useState<DietType>(user.diet);
   const [allergens, setAllergens] = useState<string[]>(user.allergens);
+  const [customAllergen, setCustomAllergen] = useState("");
   const [budget, setBudget] = useState(user.budget);
   const [saving, setSaving] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState<string | null>(null);
+  const [locNote, setLocNote] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedTok, setCopiedTok] = useState(false);
 
@@ -31,17 +39,83 @@ export default function ProfileModal({ user, token, onClose, onUpdated }: Props)
     setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
   };
 
+  const addCustomAllergens = () => {
+    const items = customAllergen
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (items.length === 0) return;
+    setAllergens((prev) => {
+      const next = [...prev];
+      for (const item of items) {
+        if (!next.includes(item)) next.push(item);
+      }
+      return next;
+    });
+    setCustomAllergen("");
+  };
+
+  const handleFetchLocation = () => {
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      setLocError("Geolocation is not supported in this browser.");
+      return;
+    }
+    setLocating(true);
+    setLocError(null);
+    setLocNote(null);
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const res = await resolveLocation(pos.coords.latitude, pos.coords.longitude);
+          setCity(res.city);
+          setAddress(res.address);
+          setCoords({ lat: res.lat, lng: res.lng });
+          setLocNote(
+            res.in_service_radius
+              ? `Located: ${res.address} (${res.lat.toFixed(4)}, ${res.lng.toFixed(4)})`
+              : `GPS mapped to nearest Twiggy hub: ${res.city} (~${res.nearest_hub_distance_km} km away)`
+          );
+        } catch (err) {
+          setLocError(err instanceof Error ? err.message : "Could not resolve location");
+        } finally {
+          setLocating(false);
+        }
+      },
+      (geoErr) => {
+        setLocating(false);
+        setLocError(
+          geoErr.code === geoErr.PERMISSION_DENIED
+            ? "Location permission denied in browser."
+            : "Unable to detect location."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const updated = await updateProfile({ name, city, address, diet, allergens, budget });
+      const updated = await updateProfile({
+        name,
+        city,
+        address,
+        lat: coords?.lat,
+        lng: coords?.lng,
+        diet,
+        allergens,
+        budget,
+      });
       onUpdated(updated);
       onClose();
     } finally {
       setSaving(false);
     }
   };
+
+  const customAddedAllergens = allergens.filter((a) => !PRESET_ALLERGENS.includes(a));
 
   const mcpSnippet = JSON.stringify(
     {
@@ -117,6 +191,18 @@ export default function ProfileModal({ user, token, onClose, onUpdated }: Props)
         <div className="p-6 overflow-y-auto">
           {tab === "profile" ? (
             <form onSubmit={handleSave} className="space-y-4">
+              {locError && (
+                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+                  {locError}
+                </div>
+              )}
+              {locNote && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900 flex items-center gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>{locNote}</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-stone-700 mb-1">Name</label>
@@ -127,10 +213,29 @@ export default function ProfileModal({ user, token, onClose, onUpdated }: Props)
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">City</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-stone-700">City</label>
+                    <button
+                      type="button"
+                      onClick={handleFetchLocation}
+                      disabled={locating}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#e0470b] hover:text-[#fc5c1c] cursor-pointer"
+                    >
+                      {locating ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <LocateFixed className="w-3 h-3" />
+                      )}
+                      {locating ? "Fetching..." : "Fetch Location"}
+                    </button>
+                  </div>
                   <select
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onChange={(e) => {
+                      setCity(e.target.value);
+                      setCoords(null);
+                      setLocNote(null);
+                    }}
                     className="w-full px-3.5 py-2 text-sm rounded-xl border border-[#e6dfd5] bg-white focus:outline-none focus:ring-2 focus:ring-[#fc5c1c]/30"
                   >
                     {CITIES.map((c) => (
@@ -178,10 +283,10 @@ export default function ProfileModal({ user, token, onClose, onUpdated }: Props)
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1.5">Blocked Allergens</label>
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-stone-700">Blocked Allergens</label>
                 <div className="flex flex-wrap gap-1.5">
-                  {ALLERGENS.map((a) => {
+                  {PRESET_ALLERGENS.map((a) => {
                     const active = allergens.includes(a);
                     return (
                       <button
@@ -198,6 +303,38 @@ export default function ProfileModal({ user, token, onClose, onUpdated }: Props)
                       </button>
                     );
                   })}
+                  {customAddedAllergens.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      onClick={() => toggleAllergen(a)}
+                      className="px-2.5 py-1 rounded-full text-xs font-semibold border bg-red-50 border-red-300 text-red-700 cursor-pointer"
+                    >
+                      ✕ {a}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex gap-1.5">
+                  <input
+                    value={customAllergen}
+                    onChange={(e) => setCustomAllergen(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addCustomAllergens();
+                      }
+                    }}
+                    placeholder="Add custom allergen (e.g. sesame, mushroom, coconut)"
+                    className="flex-1 px-3 py-1.5 text-xs rounded-xl border border-[#e6dfd5] bg-[#faf7f2]/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fc5c1c]/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={addCustomAllergens}
+                    className="px-3 py-1.5 rounded-xl bg-[#181512] hover:bg-stone-800 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Add
+                  </button>
                 </div>
               </div>
 

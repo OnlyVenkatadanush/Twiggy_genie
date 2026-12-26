@@ -1,7 +1,9 @@
 """Authentication, user profile, and automated test eval-token endpoints."""
 
+import math
 import secrets
 from fastapi import APIRouter, Depends, HTTPException, status
+import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,12 +13,15 @@ from app.schemas import (
     AuthResponse,
     EvalTokenRequest,
     EvalTokenResponse,
+    LocationResolveRequest,
+    LocationResolveResponse,
     LoginRequest,
     ProfileUpdateRequest,
     SignupRequest,
     UserProfileOut,
 )
 from app.security import (
+    CITY_DEFAULT_COORDS,
     default_coords_for_city,
     get_current_user,
     hash_password,
@@ -146,3 +151,65 @@ def create_eval_token(payload: EvalTokenRequest, db: Session = Depends(get_db)) 
     db.refresh(user)
     token = issue_user_token(db, user, label="eval")
     return EvalTokenResponse(token=token, user_id=user.id, profile=_to_profile(user))
+
+
+def _dist_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return round(2 * r * math.asin(math.sqrt(a)), 2)
+
+
+@router.post("/location/resolve", response_model=LocationResolveResponse)
+async def resolve_location(payload: LocationResolveRequest) -> LocationResolveResponse:
+    """Resolve browser GPS coordinates to the nearest Twiggy city and a readable address."""
+    best_city_key = "bengaluru"
+    best_dist = float("inf")
+    for city_key, (clat, clng, _addr) in CITY_DEFAULT_COORDS.items():
+        d = _dist_km(payload.lat, payload.lng, clat, clng)
+        if d < best_dist:
+            best_dist = d
+            best_city_key = city_key
+
+    canonical_city = normalize_city(best_city_key)
+    in_radius = best_dist <= 60.0
+    detected_place: str | None = None
+    address = f"GPS ({payload.lat:.4f}, {payload.lng:.4f}) · {canonical_city}"
+
+    try:
+        async with httpx.AsyncClient(timeout=2.5) as client:
+            resp = await client.get(
+                "https://nominatim.openstreetmap.org/reverse",
+                params={"format": "jsonv2", "lat": payload.lat, "lon": payload.lng, "zoom": 16},
+                headers={"User-Agent": "TwiggyGenie/1.0 (local-dev)"},
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                addr_obj = data.get("address") or {}
+                parts = [
+                    addr_obj.get("road") or addr_obj.get("neighbourhood") or addr_obj.get("suburb"),
+                    addr_obj.get("city") or addr_obj.get("town") or addr_obj.get("state_district"),
+                    addr_obj.get("state"),
+                ]
+                compact = ", ".join(p for p in parts if p)
+                if compact:
+                    detected_place = compact
+                    address = compact
+                elif data.get("display_name"):
+                    short = ", ".join(s.strip() for s in str(data["display_name"]).split(",")[:3])
+                    detected_place = short
+                    address = short
+    except Exception:
+        pass
+
+    return LocationResolveResponse(
+        city=canonical_city,
+        address=address,
+        lat=round(payload.lat, 6),
+        lng=round(payload.lng, 6),
+        nearest_hub_distance_km=best_dist,
+        detected_place=detected_place,
+        in_service_radius=in_radius,
+    )

@@ -56,10 +56,20 @@ async function apiFetch<T>(
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Network error";
+    throw new ApiError(
+      `Cannot reach Twiggy API at ${API_BASE} (${detail}). Ensure the FastAPI backend is running.`,
+      0,
+      "NETWORK_ERROR"
+    );
+  }
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
     let code: string | undefined;
@@ -85,6 +95,8 @@ export async function signup(payload: {
   name: string;
   city: string;
   address?: string;
+  lat?: number;
+  lng?: number;
   diet: DietType;
   allergens: string[];
   budget: number;
@@ -104,9 +116,31 @@ export async function createEvalToken(payload: {
   allergens: string[];
   city: string;
   budget: number;
+  address?: string;
+  lat?: number;
+  lng?: number;
   name?: string;
 }): Promise<{ token: string; user_id: string; profile: UserProfile }> {
   return apiFetch("/api/eval/token", { method: "POST", body: JSON.stringify(payload) }, null);
+}
+
+export async function resolveLocation(
+  lat: number,
+  lng: number
+): Promise<{
+  city: string;
+  address: string;
+  lat: number;
+  lng: number;
+  nearest_hub_distance_km: number;
+  detected_place?: string | null;
+  in_service_radius: boolean;
+}> {
+  return apiFetch(
+    "/api/location/resolve",
+    { method: "POST", body: JSON.stringify({ lat, lng }) },
+    null
+  );
 }
 
 export async function fetchMe(): Promise<UserProfile> {

@@ -4,17 +4,21 @@ import React, { useState } from "react";
 import {
   ArrowRight,
   Check,
+  Loader2,
+  LocateFixed,
+  MapPin,
+  Plus,
   ShieldCheck,
   Sparkles,
   Terminal,
   Utensils,
 } from "lucide-react";
-import { createEvalToken, login, setStoredToken, signup } from "@/lib/api";
+import { createEvalToken, login, resolveLocation, setStoredToken, signup } from "@/lib/api";
 import { VegIndicator } from "@/components/DietBadges";
 import type { DietType, UserProfile } from "@/lib/types";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
-const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
+const PRESET_ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
 
 const DIET_CARDS: Array<{
   id: DietType;
@@ -35,7 +39,9 @@ interface Props {
 export default function AuthGate({ onAuthenticated }: Props) {
   const [tab, setTab] = useState<"quick" | "login" | "signup">("quick");
   const [loading, setLoading] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [locationNote, setLocationNote] = useState<string | null>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,13 +49,76 @@ export default function AuthGate({ onAuthenticated }: Props) {
 
   const [city, setCity] = useState("Bengaluru");
   const [address, setAddress] = useState("");
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+
   const [diet, setDiet] = useState<DietType>("veg");
   const [allergens, setAllergens] = useState<string[]>(["peanut"]);
+  const [customAllergen, setCustomAllergen] = useState("");
   const [budget, setBudget] = useState(500);
 
   const toggleAllergen = (a: string) => {
     setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
   };
+
+  const addCustomAllergens = () => {
+    const items = customAllergen
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (items.length === 0) return;
+    setAllergens((prev) => {
+      const next = [...prev];
+      for (const item of items) {
+        if (!next.includes(item)) next.push(item);
+      }
+      return next;
+    });
+    setCustomAllergen("");
+  };
+
+  const handleFetchLocation = () => {
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      setError("Geolocation is not supported in this browser.");
+      return;
+    }
+    setLocating(true);
+    setError(null);
+    setLocationNote(null);
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await resolveLocation(latitude, longitude);
+          setCity(res.city);
+          setAddress(res.address);
+          setCoords({ lat: res.lat, lng: res.lng });
+          setLocationNote(
+            res.in_service_radius
+              ? `Located: ${res.address} (${res.lat.toFixed(4)}, ${res.lng.toFixed(4)})`
+              : `GPS (${res.lat.toFixed(3)}, ${res.lng.toFixed(3)}) mapped to nearest hub: ${res.city} (~${res.nearest_hub_distance_km} km away)`
+          );
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Could not resolve location");
+        } finally {
+          setLocating(false);
+        }
+      },
+      (geoErr) => {
+        setLocating(false);
+        if (geoErr.code === geoErr.PERMISSION_DENIED) {
+          setError("Location permission denied. Allow location access in your browser or choose a city manually.");
+        } else if (geoErr.code === geoErr.TIMEOUT) {
+          setError("Location request timed out. Please try again or pick a city.");
+        } else {
+          setError("Unable to determine your GPS location.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
+  const customAddedAllergens = allergens.filter((a) => !PRESET_ALLERGENS.includes(a));
 
   const handleQuickStart = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,6 +130,9 @@ export default function AuthGate({ onAuthenticated }: Props) {
         allergens,
         city,
         budget,
+        address: address || undefined,
+        lat: coords?.lat,
+        lng: coords?.lng,
         name: name || "Demo Diner",
       });
       setStoredToken(res.token);
@@ -88,6 +160,8 @@ export default function AuthGate({ onAuthenticated }: Props) {
           name,
           city,
           address: address || undefined,
+          lat: coords?.lat,
+          lng: coords?.lng,
           diet,
           allergens,
           budget,
@@ -223,11 +297,31 @@ export default function AuthGate({ onAuthenticated }: Props) {
                     className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[#e6dfd5] bg-[#faf7f2]/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fc5c1c]/30 focus:border-[#fc5c1c]"
                   />
                 </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1.5">City</label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold text-stone-700">City</label>
+                    <button
+                      type="button"
+                      onClick={handleFetchLocation}
+                      disabled={locating}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#e0470b] hover:text-[#fc5c1c] disabled:opacity-60 cursor-pointer"
+                    >
+                      {locating ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <LocateFixed className="w-3 h-3" />
+                      )}
+                      {locating ? "Fetching..." : "Fetch Location"}
+                    </button>
+                  </div>
                   <select
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onChange={(e) => {
+                      setCity(e.target.value);
+                      setCoords(null);
+                      setLocationNote(null);
+                    }}
                     className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[#e6dfd5] bg-white focus:outline-none focus:ring-2 focus:ring-[#fc5c1c]/30 focus:border-[#fc5c1c]"
                   >
                     {CITIES.map((c) => (
@@ -237,6 +331,13 @@ export default function AuthGate({ onAuthenticated }: Props) {
                     ))}
                   </select>
                 </div>
+              </div>
+            )}
+
+            {tab !== "login" && locationNote && (
+              <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-900 flex items-center gap-2">
+                <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>{locationNote}</span>
               </div>
             )}
 
@@ -268,10 +369,10 @@ export default function AuthGate({ onAuthenticated }: Props) {
               </div>
             )}
 
-            {tab === "signup" && (
+            {tab !== "login" && (
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Delivery Address <span className="text-stone-400 font-normal">(optional)</span>
+                  Delivery Address <span className="text-stone-400 font-normal">(optional or auto-filled via Fetch Location)</span>
                 </label>
                 <input
                   value={address}
@@ -315,12 +416,12 @@ export default function AuthGate({ onAuthenticated }: Props) {
                 </div>
 
                 <div className="grid sm:grid-cols-12 gap-3.5 items-start">
-                  <div className="sm:col-span-8">
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                  <div className="sm:col-span-8 space-y-2">
+                    <label className="block text-xs font-semibold text-stone-700">
                       Allergens to Block Automatically
                     </label>
                     <div className="flex flex-wrap gap-1.5">
-                      {ALLERGENS.map((a) => {
+                      {PRESET_ALLERGENS.map((a) => {
                         const active = allergens.includes(a);
                         return (
                           <button
@@ -337,8 +438,41 @@ export default function AuthGate({ onAuthenticated }: Props) {
                           </button>
                         );
                       })}
+                      {customAddedAllergens.map((a) => (
+                        <button
+                          key={a}
+                          type="button"
+                          onClick={() => toggleAllergen(a)}
+                          className="px-2.5 py-1 rounded-full text-xs font-semibold border bg-red-50 border-red-300 text-red-700 cursor-pointer"
+                        >
+                          ✕ {a}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex gap-1.5">
+                      <input
+                        value={customAllergen}
+                        onChange={(e) => setCustomAllergen(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addCustomAllergens();
+                          }
+                        }}
+                        placeholder="Add custom allergen (e.g. sesame, mushroom, coconut)"
+                        className="flex-1 px-3 py-1.5 text-xs rounded-xl border border-[#e6dfd5] bg-[#faf7f2]/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fc5c1c]/30"
+                      />
+                      <button
+                        type="button"
+                        onClick={addCustomAllergens}
+                        className="px-3 py-1.5 rounded-xl bg-[#181512] hover:bg-stone-800 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" /> Add
+                      </button>
                     </div>
                   </div>
+
                   <div className="sm:col-span-4">
                     <label className="block text-xs font-semibold text-stone-700 mb-1.5">
                       Default Budget (₹)

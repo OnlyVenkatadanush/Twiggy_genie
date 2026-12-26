@@ -105,14 +105,29 @@ def check_diet_allowed(user_diet: str, dish: Dish) -> tuple[bool, str | None]:
     return True, None
 
 
+_STANDARD_ALLERGENS = {"peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"}
+
+
 def check_allergens_allowed(user_allergens: Iterable[str], dish: Dish) -> tuple[bool, list[str]]:
     u_set = set(normalize_allergens(user_allergens))
     d_set = set(normalize_allergens(dish.allergens))
     # Also enforce egg allergen against egg dishes if dataset omitted 'egg' tag
     if "egg" in u_set and (dish.veg_type or "").lower() == "egg":
         d_set.add("egg")
-    overlap = sorted(u_set & d_set)
-    return len(overlap) == 0, overlap
+    overlap = set(u_set & d_set)
+
+    # For user-defined custom allergens beyond the 7 dataset tags, also inspect dish name
+    dish_name_lower = (dish.name or "").lower()
+    for custom in u_set - _STANDARD_ALLERGENS:
+        if len(custom) < 2:
+            continue
+        pat = re.compile(rf"\b{re.escape(custom)}s?\b", re.IGNORECASE)
+        free_pat = re.compile(rf"\b{re.escape(custom)}[\s-]+free\b", re.IGNORECASE)
+        if pat.search(dish_name_lower) and not free_pat.search(dish_name_lower):
+            overlap.add(custom)
+
+    sorted_overlap = sorted(overlap)
+    return len(sorted_overlap) == 0, sorted_overlap
 
 
 def evaluate_dish_safety(user: User, dish: Dish, restaurant: Restaurant) -> tuple[bool, list[str]]:

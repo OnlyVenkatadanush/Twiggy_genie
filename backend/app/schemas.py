@@ -47,6 +47,21 @@ class EvalTokenRequest(BaseModel):
     name: str | None = None
 
 
+class LocationResolveRequest(BaseModel):
+    lat: float = Field(..., ge=-90, le=90)
+    lng: float = Field(..., ge=-180, le=180)
+
+
+class LocationResolveResponse(BaseModel):
+    city: str
+    address: str
+    lat: float
+    lng: float
+    nearest_hub_distance_km: float
+    detected_place: str | None = None
+    in_service_radius: bool = True
+
+
 class UserProfileOut(BaseModel):
     id: str
     email: str
