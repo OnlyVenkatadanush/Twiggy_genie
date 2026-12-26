@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"
     frontend_origin: str = "http://localhost:3000"
     cors_origins: str = ""
+    cors_origin_regex: str = r"^https://[a-zA-Z0-9-]+\.vercel\.app$"
     simulator_tick_seconds: int = 8
     enable_simulator: bool = True
 
@@ -73,8 +74,9 @@ class Settings(BaseSettings):
             )
         deduped: list[str] = []
         for origin in candidates:
-            if origin and origin != "*" and origin not in deduped:
-                deduped.append(origin)
+            cleaned = origin.rstrip("/")
+            if cleaned and cleaned != "*" and cleaned not in deduped:
+                deduped.append(cleaned)
         return deduped
 
 
