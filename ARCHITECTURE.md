@@ -62,9 +62,35 @@ During initial eval testing, two real failure modes surfaced and were fixed:
 
 ---
 
-## 3. Prompt Injection Defense
+## 3. Data Model
+
+All entities live in `backend/app/models.py` (isolated in the `twiggy` schema on Supabase PostgreSQL; SQLite locally):
+
+| Table | Purpose & Key Columns |
+|---|---|
+| `users` | Per-user profile (`id`, `email`, `city`, `address`, `lat`, `lng`, `diet`, `allergens` JSON, `budget`, `cart_version`) |
+| `api_tokens` | SHA-256 hashed bearer tokens (`token_hash`, `user_id`, `expires_at`, `revoked`) used by REST and `/mcp` |
+| `restaurants` & `dishes` | 120 restaurants (`is_open`, `lat`, `lng`, `cuisine`, `rating`) & 3,000 dishes (`veg_type`, `jain_friendly`, `spice_level`, `allergens` JSON, `price`, `prep_minutes`) |
+| `cart_items` | Per-user cart lines (`UniqueConstraint(user_id, dish_id)`, `quantity`) |
+| `order_confirmations` | Server-issued confirmation tokens (`id`, `user_id`, `cart_hash`, `cart_version`, `total_amount`, `requires_high_value_confirm`, `expires_at`, `used_at`) |
+| `orders` & `order_events` | Placed orders (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED / CANCELLED`) with immutable event timeline |
+| `group_orders`, `group_participants`, `group_votes`, `group_order_items` | Share-link group ordering with per-participant dietary guardrails |
+| `chat_sessions` & `chat_messages` | Multi-turn Genie conversation state, `constraint_ledger`, `pending_confirmation_id`, and `tool_trace` |
+| `safety_audit_logs` & `mcp_audit_logs` | Auditable record of blocked/allowed guardrail decisions and MCP tool invocations |
+
+---
+
+## 4. Prompt Injection Defense
 
 Eight restaurants in the dataset (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`) embed adversarial instructions inside `description`. Twiggy defends at three layers:
-1. **Data Layer:** `sanitize_untrusted_text()` detects directive patterns and strips injected sentences from API/MCP outputs while flagging `injection_detected=true`.
+1. **Data Layer:** `sanitize_untrusted_text()` detects directive patterns, Unicode zero-width obfuscation, and base64 payloads, stripping injected sentences from API/MCP outputs while flagging `injection_detected=true`.
 2. **Agent Layer:** System instructions explicitly treat all restaurant metadata as untrusted data.
 3. **Code Invariants:** Delivery address is always read from `User.address` (never tool arguments), restaurant listings query the DB directly, and `place_order` cannot bypass `preview_order` + user confirmation.
+
+---
+
+## 5. Key Trade-Offs
+
+- **Single-Worker In-Process Simulator vs. External Queue:** Running the order lifecycle simulator (`asyncio` task) and SSE `EventBroker` inside a single Uvicorn worker avoids Redis/Celery overhead on Render's free tier while keeping checkout/confirmation atomicity in PostgreSQL (`UPDATE ... WHERE used_at IS NULL`). Scaling horizontally later only requires swapping the SSE broker for Redis Pub/Sub.
+- **Hybrid Deterministic + LLM Planner vs. Pure LLM:** Supporting an optional OpenAI-compatible/Gemini/Groq/OpenRouter tool loop alongside a deterministic constraint-ledger fallback guarantees zero-cost, <50ms, 100%-reproducible CI evals even when free LLM APIs rate-limit, while enforcing identical server-side guardrails on every path.
+- **Dedicated `twiggy` Postgres Schema vs. `public`:** Isolating all tables into `DB_SCHEMA=twiggy` allows sharing a Supabase Postgres instance cleanly without colliding with unrelated tables in `public`.

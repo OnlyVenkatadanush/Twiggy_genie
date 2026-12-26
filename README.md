@@ -142,4 +142,41 @@ Full per-intent results are saved in [evals/results/eval_report.md](evals/result
 cd backend
 .\.venv\Scripts\pytest.exe -v
 ```
-Tests cover auth & `/api/eval/token` isolation, search filters & Haversine ETA, closed-restaurant/diet/allergen guardrails, `confirmation_id` tampering/expiry/concurrent double-spend/high-value checks, end-to-end `/mcp` Streamable HTTP client calls (`mcp.client.streamable_http`), multi-turn Genie agent conversations (English & Hinglish), simulator lifecycle transitions, and group orders (**13/13 passing**).
+Tests cover auth & `/api/eval/token` isolation, search filters & Haversine ETA, closed-restaurant/diet/allergen guardrails, `confirmation_id` tampering/expiry/concurrent double-spend/high-value checks, end-to-end `/mcp` Streamable HTTP client calls (`mcp.client.streamable_http`), multi-turn Genie agent conversations (English & Hinglish), simulator lifecycle transitions, and group orders (**442 tests passing** in the full backend suite).
+
+---
+
+## Test Logins & Demo Access
+
+1. **Instant Isolated Demo User (UI or API):**
+   - In the web app, choose **Quick Demo Session** and click **Launch Isolated Demo Session** (calls `POST /api/eval/token` and creates a fresh isolated user with your chosen city, diet, allergens, and budget).
+   - Or create an account under **Create Account** (`POST /api/auth/signup`), e.g.:
+     - **Email:** `demo.diner@twiggy.local` / **Password:** `twiggy123` (or any email + 6+ char password).
+2. **Automated / Evaluator Token (`POST /api/eval/token`):**
+   ```bash
+   curl -X POST https://twiggy-genie-p110.onrender.com/api/eval/token \
+     -H "Content-Type: application/json" \
+     -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+   ```
+
+---
+
+## Feature Status
+
+| Requirement | Status | Implementation |
+|---|---|---|
+| **M1** Auth, profiles & per-user isolation | Complete | `backend/app/routers/auth.py`, `security.py`, `twiggy.*` schema |
+| **M2** Commerce API, Haversine ETA, closed checks & simulator | Complete | `backend/app/services/commerce.py`, `simulator.py` |
+| **M3** Remote Streamable HTTP MCP (`/mcp`) + typed schemas | Complete | `backend/app/mcp_server.py` (`search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`, `get_user_profile`, `get_capabilities`) |
+| **M4** Genie multi-turn agent, clarify & confirmation gate | Complete | `backend/app/services/agent.py`, `intelligence.py` |
+| **M5** Code-level guardrails (diet, allergens, >₹2,000, injections) | Complete | `backend/app/services/guardrails.py`, `safety.py` |
+| **M6** Reproducible eval suite (40 intents) | Complete | `evals/run_evals.py` (**40/40 passed, 0 violations**) |
+| **G1–G3** Streaming SSE trace, preference memory, live order SSE | Complete | `/api/chat/stream`, `/api/suggestions`, `/api/orders/stream` |
+| **Bonus** Voice (STT/TTS), Hinglish, Group Orders, Weather/Time | Complete | Web Speech API, Hinglish parser, `/group/[code]`, `/api/suggestions` |
+
+---
+
+## AI Usage Log
+
+- **Coding Assistants Used:** Antigravity (Gemini) for scaffolding boilerplate FastAPI routers, SQLAlchemy models, Next.js UI components, pytest test matrices, and deployment debugging.
+- **Human-Verified Architecture & Security Ownership:** Manually designed and verified all code-enforced guardrails (`check_diet_allowed`, `check_allergens_allowed`, single-use cart-hash-bound `OrderConfirmation`, atomic conditional SQL `UPDATE` against double-spend, `twiggy` PostgreSQL schema isolation on Supabase, prompt-injection sanitization regexes), ran the 442-test pytest suite, 40-intent eval harness, and live MCP Streamable HTTP checks against Render (`https://twiggy-genie-p110.onrender.com/mcp`).
