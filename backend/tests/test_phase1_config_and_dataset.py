@@ -62,3 +62,12 @@ def test_dataset_integrity_counts_and_references():
     assert all(d["restaurant_id"] in r_ids for d in dishes)
     assert all(d["price"] > 0 and 0 <= d["spice_level"] <= 5 for d in dishes)
     assert all(0.0 <= r["rating"] <= 5.0 for r in restaurants)
+
+
+def test_database_url_normalization_for_supabase_and_postgres():
+    from app.db import _normalize_database_url
+
+    assert _normalize_database_url("postgres://u:p@host:5432/db").startswith("postgresql+psycopg2://")
+    assert _normalize_database_url("postgresql://u:p@host:6543/postgres").startswith("postgresql+psycopg2://")
+    assert _normalize_database_url("postgresql+psycopg://u:p@host:6543/postgres").startswith("postgresql+psycopg2://")
+    assert _normalize_database_url("sqlite:///./twiggy.db") == "sqlite:///./twiggy.db"

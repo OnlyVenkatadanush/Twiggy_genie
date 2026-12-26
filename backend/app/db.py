@@ -11,15 +11,31 @@ class Base(DeclarativeBase):
     pass
 
 
+def _normalize_database_url(database_url: str) -> str:
+    url = database_url.strip()
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg2://" + url[len("postgres://") :]
+    elif url.startswith("postgresql+psycopg://"):
+        url = "postgresql+psycopg2://" + url[len("postgresql+psycopg://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg2://" + url[len("postgresql://") :]
+    return url
+
+
 def _build_engine(database_url: str):
-    is_sqlite = database_url.startswith("sqlite")
-    connect_args = {"check_same_thread": False} if is_sqlite else {}
-    engine = create_engine(
-        database_url,
-        connect_args=connect_args,
-        pool_pre_ping=True,
-        future=True,
-    )
+    url = _normalize_database_url(database_url)
+    is_sqlite = url.startswith("sqlite")
+    connect_args: dict = {}
+    engine_kwargs: dict = {"pool_pre_ping": True, "future": True}
+
+    if is_sqlite:
+        connect_args["check_same_thread"] = False
+    else:
+        if ("supabase.co" in url or "supabase.com" in url) and "sslmode=" not in url:
+            connect_args["sslmode"] = "require"
+        engine_kwargs.update({"pool_size": 5, "max_overflow": 10, "pool_recycle": 300})
+
+    engine = create_engine(url, connect_args=connect_args, **engine_kwargs)
     if is_sqlite:
         @event.listens_for(engine, "connect")
         def _set_sqlite_pragma(dbapi_connection, _connection_record):
