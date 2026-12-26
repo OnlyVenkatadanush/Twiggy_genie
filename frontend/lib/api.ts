@@ -421,6 +421,10 @@ export async function getSafetyAudit(): Promise<Array<Record<string, unknown>>> 
   return apiFetch("/api/safety/audit");
 }
 
+export async function getMcpObservability(): Promise<Array<Record<string, unknown>>> {
+  return apiFetch("/api/mcp/observability");
+}
+
 export async function getPersonalAnalytics(): Promise<Record<string, unknown>> {
   return apiFetch("/api/analytics/personal");
 }

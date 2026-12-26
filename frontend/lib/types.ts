@@ -28,6 +28,8 @@ export interface Dish {
   eta_minutes?: number;
   is_safe_for_user: boolean;
   blocked_reasons: string[];
+  allergen_confidence?: string;
+  allergen_warning?: string | null;
 }
 
 export interface RestaurantSummary {
@@ -88,6 +90,7 @@ export interface Cart {
   budget: number;
   exceeds_budget: boolean;
   requires_high_value_confirm: boolean;
+  cart_version?: number;
   warnings: string[];
 }
 
@@ -103,6 +106,12 @@ export interface OrderPreview {
   city: string;
   requires_high_value_confirm: boolean;
   high_value_threshold: number;
+  cart_version?: number;
+  risk_assessment?: {
+    risk_score?: number;
+    risk_level?: string;
+    reasons?: string[];
+  } | null;
   message: string;
 }
 
@@ -140,6 +149,11 @@ export interface ToolTraceEntry {
   duration_ms: number;
 }
 
+export interface DecisionTraceEntry {
+  stage: string;
+  detail: unknown;
+}
+
 export interface ChatResponse {
   session_id: string;
   reply: string;
@@ -149,17 +163,31 @@ export interface ChatResponse {
   active_order: Order | null;
   clarifying_question: boolean;
   awaiting_confirmation: boolean;
+  constraint_ledger?: Record<string, unknown> | null;
+  decision_trace?: DecisionTraceEntry[];
+}
+
+export interface LiveOrderUpdateEvent {
+  order_id: string;
+  status: string;
+  note: string;
+  eta_minutes: number;
+  timestamp: string;
 }
 
 export interface ChatBubble {
   id: string;
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "system_event";
   content: string;
+  timestamp?: string;
   tool_trace?: ToolTraceEntry[];
+  decision_trace?: DecisionTraceEntry[];
+  constraint_ledger?: Record<string, unknown> | null;
   preview?: OrderPreview | null;
   clarifying_question?: boolean;
   awaiting_confirmation?: boolean;
   streaming?: boolean;
+  liveEvent?: LiveOrderUpdateEvent;
 }
 
 export interface GroupOrderItem {
@@ -221,4 +249,28 @@ export interface SuggestionsResponse {
       order_count: number;
     }>;
   };
+}
+
+export interface SafetyAuditEntry {
+  id?: string;
+  event_type?: string;
+  action?: string;
+  reason?: string;
+  dish_name?: string;
+  restaurant_name?: string;
+  blocked?: boolean;
+  details?: Record<string, unknown>;
+  created_at?: string;
+  [key: string]: unknown;
+}
+
+export interface McpObservabilityEntry {
+  id?: string;
+  tool_name?: string;
+  ok?: boolean;
+  duration_ms?: number;
+  error_code?: string | null;
+  summary?: string;
+  created_at?: string;
+  [key: string]: unknown;
 }

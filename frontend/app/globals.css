@@ -1,20 +1,49 @@
 @import "tailwindcss";
 
 :root {
-  --bg-page: #faf8f5;
-  --bg-card: #ffffff;
+  --bg-page: #faf7f2;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4efe6;
+  --border-stone: #e6dfd5;
+  --ink-primary: #181512;
+  --ink-secondary: #685f56;
   --brand-orange: #fc5c1c;
   --brand-orange-dark: #e0470b;
-  --brand-emerald: #10b981;
+  --brand-emerald: #0f9f6e;
 }
 
+@theme inline {
+  --font-sans: var(--font-sans), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
 body {
   background-color: var(--bg-page);
-  color: #18181b;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
 }
 
-/* Custom subtle scrollbars */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.22s ease-out both;
+}
+
+/* Custom warm-stone scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -23,9 +52,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d4d4d8;
+  background: #d6cfc4;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #a1a1aa;
+  background: #b5ab9c;
 }
